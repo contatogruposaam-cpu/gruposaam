@@ -27,6 +27,9 @@ create table if not exists public.saam_tentativas (
   quando timestamptz not null default now()
 );
 
+alter table public.saam_usuarios add column if not exists cargo text;
+alter table public.saam_usuarios add column if not exists matricula text;
+
 alter table public.saam_usuarios   enable row level security;
 alter table public.saam_sessoes    enable row level security;
 alter table public.saam_tentativas enable row level security;
@@ -39,6 +42,9 @@ revoke all on public.saam_tentativas from anon, authenticated;
 insert into public.saam_usuarios (email, nome, papel)
 values ('mario@gruposaam.com.br', 'Mário', 'master')
 on conflict (email) do nothing;
+
+update public.saam_usuarios set cargo = 'COO'
+where email = 'mario@gruposaam.com.br' and cargo is null;
 
 -- ---------- função interna: quem é o dono da sessão ----------
 create or replace function public.saam_quem(p_token text)
@@ -95,7 +101,7 @@ begin
   delete from saam_tentativas where email = e;
   t := encode(gen_random_bytes(24), 'hex');
   insert into saam_sessoes(token, email, tipo) values (t, e, 'normal');
-  return jsonb_build_object('ok', true, 'token', t, 'email', u.email, 'nome', u.nome, 'papel', u.papel, 'trocar', trocar);
+  return jsonb_build_object('ok', true, 'token', t, 'email', u.email, 'nome', u.nome, 'papel', u.papel, 'cargo', u.cargo, 'matricula', u.matricula, 'trocar', trocar);
 end
 $$;
 
@@ -150,7 +156,7 @@ begin
   end if;
   t := encode(gen_random_bytes(24), 'hex');
   insert into saam_sessoes(token, email, tipo) values (t, u.email, 'normal');
-  return jsonb_build_object('ok', true, 'token', t, 'email', u.email, 'nome', u.nome, 'papel', u.papel, 'trocar', false);
+  return jsonb_build_object('ok', true, 'token', t, 'email', u.email, 'nome', u.nome, 'papel', u.papel, 'cargo', u.cargo, 'matricula', u.matricula, 'trocar', false);
 end
 $$;
 
@@ -178,14 +184,18 @@ begin
   if u.email is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
   if u.papel <> 'master' then return jsonb_build_object('ok', false, 'erro', 'sem_permissao'); end if;
   return jsonb_build_object('ok', true, 'usuarios', coalesce((
-    select jsonb_agg(jsonb_build_object('email', x.email, 'nome', x.nome, 'papel', x.papel)
+    select jsonb_agg(jsonb_build_object('email', x.email, 'nome', x.nome, 'papel', x.papel, 'cargo', x.cargo, 'matricula', x.matricula)
                      order by (x.papel = 'master') desc, x.criado_em)
     from saam_usuarios x
   ), '[]'::jsonb));
 end
 $$;
 
-create or replace function public.saam_salvar(p_token text, p_antigo text, p_email text, p_nome text, p_papel text)
+drop function if exists public.saam_salvar(text, text, text, text, text);
+
+create or replace function public.saam_salvar(
+  p_token text, p_antigo text, p_email text, p_nome text, p_papel text,
+  p_cargo text default null, p_matricula text default null)
 returns jsonb
 language plpgsql security definer
 set search_path = public, extensions
@@ -195,12 +205,25 @@ declare
   e text := lower(trim(coalesce(p_email, '')));
   n text := trim(coalesce(p_nome, ''));
   a text := lower(trim(coalesce(p_antigo, '')));
+  c text := nullif(left(trim(coalesce(p_cargo, '')), 60), '');
+  m text := nullif(left(trim(coalesce(p_matricula, '')), 30), '');
 begin
   u := saam_quem(p_token);
   if u.email is null then return jsonb_build_object('ok', false, 'erro', 'sessao'); end if;
   if u.papel <> 'master' then return jsonb_build_object('ok', false, 'erro', 'sem_permissao'); end if;
 
-  if n = '' or e !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' or p_papel not in ('visitante', 'administrativo') then
+  if n = '' then return jsonb_build_object('ok', false, 'erro', 'invalido'); end if;
+
+  if m is not null and exists (select 1 from saam_usuarios where matricula = m and email <> a) then
+    return jsonb_build_object('ok', false, 'erro', 'matricula_duplicada');
+  end if;
+
+  if a = u.email then
+    update saam_usuarios set nome = n, cargo = c, matricula = m where email = a;
+    return jsonb_build_object('ok', true, 'senha_resetada', false);
+  end if;
+
+  if e !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' or p_papel not in ('visitante', 'administrativo') then
     return jsonb_build_object('ok', false, 'erro', 'invalido');
   end if;
 
@@ -208,7 +231,7 @@ begin
     if exists (select 1 from saam_usuarios where email = e) then
       return jsonb_build_object('ok', false, 'erro', 'ja_cadastrado');
     end if;
-    insert into saam_usuarios(email, nome, papel) values (e, n, p_papel);
+    insert into saam_usuarios(email, nome, papel, cargo, matricula) values (e, n, p_papel, c, m);
     return jsonb_build_object('ok', true, 'senha_resetada', false);
   end if;
 
@@ -220,12 +243,12 @@ begin
   end if;
 
   if e <> a then
-    update saam_usuarios set email = e, nome = n, papel = p_papel, senha_hash = null where email = a;
+    update saam_usuarios set email = e, nome = n, papel = p_papel, cargo = c, matricula = m, senha_hash = null where email = a;
     delete from saam_sessoes where email = a;
     return jsonb_build_object('ok', true, 'senha_resetada', true);
   end if;
 
-  update saam_usuarios set nome = n, papel = p_papel where email = a;
+  update saam_usuarios set nome = n, papel = p_papel, cargo = c, matricula = m where email = a;
   return jsonb_build_object('ok', true, 'senha_resetada', false);
 end
 $$;
@@ -271,7 +294,7 @@ revoke all on function public.saam_criar_bio(text) from public;
 revoke all on function public.saam_entrar_bio(text) from public;
 revoke all on function public.saam_sair(text) from public;
 revoke all on function public.saam_listar(text) from public;
-revoke all on function public.saam_salvar(text, text, text, text, text) from public;
+revoke all on function public.saam_salvar(text, text, text, text, text, text, text) from public;
 revoke all on function public.saam_senha_padrao(text, text) from public;
 revoke all on function public.saam_remover(text, text) from public;
 
@@ -281,6 +304,8 @@ grant execute on function public.saam_criar_bio(text) to anon, authenticated;
 grant execute on function public.saam_entrar_bio(text) to anon, authenticated;
 grant execute on function public.saam_sair(text) to anon, authenticated;
 grant execute on function public.saam_listar(text) to anon, authenticated;
-grant execute on function public.saam_salvar(text, text, text, text, text) to anon, authenticated;
+grant execute on function public.saam_salvar(text, text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.saam_senha_padrao(text, text) to anon, authenticated;
 grant execute on function public.saam_remover(text, text) to anon, authenticated;
+
+notify pgrst, 'reload schema';

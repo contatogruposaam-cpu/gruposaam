@@ -113,6 +113,9 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
   <form id="fAdm" novalidate>
     <label>Nome<input id="nome"></label>
     <label>E-mail<input id="novo" type="email" inputmode="email" autocapitalize="none" autocomplete="off"></label>
+    <label>Cargo<input id="cargo" maxlength="60" autocomplete="off" list="cargos" placeholder="Ex.: CEO, CFO, COO"></label>
+    <datalist id="cargos"><option value="CEO"><option value="CFO"><option value="COO"></datalist>
+    <label>Matrícula<input id="matricula" maxlength="30" autocomplete="off"></label>
     <label id="lblPapel">Tipo de acesso<select id="papel"><option value="visitante">Visitante</option><option value="administrativo">Administrativo</option></select></label>
     <button class="full" id="btnAdm">Cadastrar usuário</button>
     <button type="button" class="full sec" id="cancelaEd" hidden>Cancelar edição</button>
@@ -138,7 +141,7 @@ const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))
 const CFG=window.SAAM_CFG||{};
 const BASE=String(CFG.url||'').trim().replace(/\/+$/,''),KEY=String(CFG.key||'').trim();
 const configurado=/^https:\/\/\S+$/.test(BASE)&&KEY.length>20;
-const ERROS={nao_cadastrado:'Usuário não cadastrado.',senha_incorreta:'Senha incorreta.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos.',sessao:'Sua sessão expirou. Entre de novo.',sem_permissao:'Você não tem permissão para isso.',invalido:'Preencha o nome e um e-mail válido.',ja_cadastrado:'Esse e-mail já está cadastrado.',nao_encontrado:'Usuário não encontrado.',curta:'Use 8 ou mais caracteres, diferente da senha padrão.',rede:'Sem conexão com o servidor. Verifique a internet e tente de novo.',banco:'O banco ainda não tem as tabelas. Rode o arquivo banco.sql no Supabase.',config:'Banco de dados não configurado. Preencha o arquivo config.js.'};
+const ERROS={nao_cadastrado:'Usuário não cadastrado.',senha_incorreta:'Senha incorreta.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos.',sessao:'Sua sessão expirou. Entre de novo.',sem_permissao:'Você não tem permissão para isso.',invalido:'Preencha o nome e um e-mail válido.',ja_cadastrado:'Esse e-mail já está cadastrado.',matricula_duplicada:'Essa matrícula já está em uso por outro usuário.',nao_encontrado:'Usuário não encontrado.',curta:'Use 8 ou mais caracteres, diferente da senha padrão.',rede:'Sem conexão com o servidor. Verifique a internet e tente de novo.',banco:'O banco ainda não tem as tabelas ou funções. Rode de novo o arquivo banco.sql no Supabase.',config:'Banco de dados não configurado. Preencha o arquivo config.js.'};
 const msgErro=r=>ERROS[r&&r.erro]||'Não foi possível concluir. Tente de novo.';
 async function chama(fn,args){
   if(!configurado)return{ok:false,erro:'config'};
@@ -151,20 +154,21 @@ async function chama(fn,args){
 let sess=null;
 const rotulo=p=>({master:'Master',administrativo:'Administrativo'})[p]||'Visitante';
 const ehAdmin=()=>sess?.papel==='master';
-const perfilTxt=()=>sess.papel==='master'?'Mário (master)':sess.nome+' ('+rotulo(sess.papel).toLowerCase()+')';
+const perfilTxt=()=>sess.nome+(sess.cargo?' · '+sess.cargo:'')+' ('+rotulo(sess.papel).toLowerCase()+')'+(sess.matricula?' · Mat. '+sess.matricula:'');
 function expirou(r){if(r.erro==='sessao'){sess=null;tela('login');$('m1').textContent=ERROS.sessao;return true}return false}
 let ed=null;
-function limpaEd(msg){ed=null;$('nome').value=$('novo').value='';$('papel').value='visitante';$('btnAdm').textContent='Cadastrar usuário';$('cancelaEd').hidden=true;$('m4').textContent=msg}
+function limpaEd(msg){ed=null;$('nome').value=$('novo').value=$('cargo').value=$('matricula').value='';$('novo').disabled=$('papel').disabled=false;$('papel').value='visitante';$('btnAdm').textContent='Cadastrar usuário';$('cancelaEd').hidden=true;$('m4').textContent=msg}
 const aviso=t=>{const li=document.createElement('li');li.textContent=t;return li};
 async function lista(){
   $('lista').replaceChildren(aviso('Carregando…'));
   const r=await chama('saam_listar',{p_token:sess.token});
   if(!r.ok){if(!expirou(r))$('lista').replaceChildren(aviso(msgErro(r)));return}
   const mk=(t,f,conf)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.className='sec';b.style.cssText='margin:4px 4px 0 0;padding:6px 10px;font-size:.75rem';b.onclick=()=>{if(conf&&b.textContent===t){b.textContent='Confirmar';return}f()};return b};
-  const linha=(id,nome,rot)=>{const li=document.createElement('li'),n=document.createElement('strong'),bd=document.createElement('span');li.style.cssText='margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--linha)';n.textContent=nome;bd.className='badge';bd.textContent=rot;li.append(n,' ',bd,document.createElement('br'),id);return li};
-  $('lista').replaceChildren(...r.usuarios.map(u=>{const li=linha(u.email,u.nome,rotulo(u.papel));
-    if(u.papel!=='master')li.append(document.createElement('br'),
-      mk('Editar',()=>{ed=u.email;$('nome').value=u.nome;$('novo').value=u.email;$('papel').value=u.papel;$('btnAdm').textContent='Salvar alterações';$('cancelaEd').hidden=false;$('m4').textContent='Editando '+u.nome+'.';$('nome').focus()}),
+  const linha=u=>{const li=document.createElement('li'),n=document.createElement('strong'),bd=document.createElement('span');li.style.cssText='margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--linha)';n.textContent=u.nome;bd.className='badge';bd.textContent=rotulo(u.papel);li.append(n,' ',bd);const d=[u.cargo,u.matricula?'Matrícula '+u.matricula:''].filter(Boolean).join(' · ');if(d)li.append(document.createElement('br'),d);li.append(document.createElement('br'),u.email);return li};
+  const editar=u=>{const m=u.papel==='master';ed=u.email;$('nome').value=u.nome;$('novo').value=u.email;$('cargo').value=u.cargo||'';$('matricula').value=u.matricula||'';$('papel').value=m?'visitante':u.papel;$('novo').disabled=$('papel').disabled=m;$('btnAdm').textContent='Salvar alterações';$('cancelaEd').hidden=false;$('m4').textContent='Editando '+u.nome+'.';$('nome').focus()};
+  $('lista').replaceChildren(...r.usuarios.map(u=>{const li=linha(u);
+    li.append(document.createElement('br'),mk('Editar',()=>editar(u)));
+    if(u.papel!=='master')li.append(
       mk('Senha padrão',async()=>{const x=await chama('saam_senha_padrao',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}$('m4').textContent='A senha de '+u.nome+' voltou para 123456.'},1),
       mk('Remover',async()=>{const x=await chama('saam_remover',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}if(ed===u.email)limpaEd('');await lista()},1));
     return li}))}
@@ -210,8 +214,9 @@ $('voltar').onclick=()=>tela('painel');
 $('admVoltar').onclick=()=>tela('painel');
 $('cancelaEd').onclick=()=>limpaEd('');
 $('fAdm').onsubmit=async e=>{e.preventDefault();if(!ehAdmin())return;const bt=$('btnAdm'),papel=$('papel').value;bt.disabled=true;$('m4').textContent='Salvando…';
-  const r=await chama('saam_salvar',{p_token:sess.token,p_antigo:ed,p_email:$('novo').value,p_nome:$('nome').value,p_papel:papel});bt.disabled=false;
+  const r=await chama('saam_salvar',{p_token:sess.token,p_antigo:ed,p_email:$('novo').value,p_nome:$('nome').value,p_papel:papel,p_cargo:$('cargo').value,p_matricula:$('matricula').value});bt.disabled=false;
   if(!r.ok){if(!expirou(r))$('m4').textContent=msgErro(r);return}
+  if(ed&&ed===sess.email){sess.nome=$('nome').value.trim();sess.cargo=$('cargo').value.trim()||null;sess.matricula=$('matricula').value.trim()||null}
   limpaEd(ed?'Usuário atualizado.'+(r.senha_resetada?' A senha voltou para 123456.':''):'Usuário cadastrado como '+rotulo(papel).toLowerCase()+'. Senha inicial: 123456. Ele cria a nova senha no primeiro acesso.');await lista()};
 $('sair').onclick=()=>{const t=sess?.token;sess=null;tela('login');if(t)chama('saam_sair',{p_token:t})};
 $('usarSenha').onclick=()=>{$('fLogin').hidden=false;$('bioEntrar').hidden=$('usarSenha').hidden=true;$('m1').textContent=''};
