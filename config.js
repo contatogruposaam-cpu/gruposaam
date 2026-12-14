@@ -5,6 +5,6 @@
 // NUNCA coloque aqui a chave "secret" ou "service_role".
 // =====================================================================
 window.SAAM_CFG = {
-  url: "COLE_AQUI_A_URL_DO_PROJETO",   // exemplo: https://abcdefgh.supabase.co
-  key: "COLE_AQUI_A_CHAVE_PUBLICA"     // começa com sb_publishable_
+  url: "https://xirzttibcslglhgxzwgq.supabase.co",   // exemplo: https://abcdefgh.supabase.co
+  key: "sb_publishable_03DPBthMcmAb2LnrfWDjnA_1j0DpUhf"     // começa com sb_publishable_
 };
