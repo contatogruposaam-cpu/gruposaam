@@ -136,7 +136,7 @@ const existe=id=>!!id&&(id===ADM||Object.hasOwn(cad(),id));
 const nomeDe=u=>typeof u==='string'?u:(u&&u.nome)||'';
 const papelDe=u=>u&&typeof u==='object'&&u.papel==='administrativo'?'administrativo':'visitante';
 const rotulo=p=>p==='administrativo'?'Administrativo':'Visitante';
-const ehAdmin=()=>atual===ADM||(Object.hasOwn(cad(),atual)&&papelDe(cad()[atual])==='administrativo');
+const ehAdmin=()=>atual===ADM;
 const podeGerir=id=>atual===ADM||(ehAdmin()&&Object.hasOwn(cad(),id)&&papelDe(cad()[id])==='visitante');
 const perfilTxt=()=>atual===ADM?'Mário (master)':nomeDe(cad()[atual])+' ('+rotulo(papelDe(cad()[atual])).toLowerCase()+')';
 let ed=null;
