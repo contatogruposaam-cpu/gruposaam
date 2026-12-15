@@ -78,7 +78,7 @@ returns jsonb
 language sql immutable
 as $$
   select to_jsonb(case when p_papel = 'master'
-                       then array['educacoin','financeiro','vendas','clientes','relatorios']
+                       then array['educacoin','financeiro','vendas','clientes','envios','relatorios']
                        else coalesce(p_cats, '{}'::text[]) end)
 $$;
 
@@ -375,7 +375,7 @@ begin
   end if;
   select coalesce(array_agg(distinct c order by c), '{}'::text[]) into lista
   from jsonb_array_elements_text(p_categorias) c
-  where c in ('educacoin','financeiro','vendas','clientes','relatorios');
+  where c in ('educacoin','financeiro','vendas','clientes','envios','relatorios');
   update saam_usuarios set categorias = lista where email = a and papel <> 'master';
   if not found then return jsonb_build_object('ok', false, 'erro', 'nao_encontrado'); end if;
   return jsonb_build_object('ok', true, 'categorias', to_jsonb(lista));
@@ -541,7 +541,7 @@ grant execute on function public.saam_clientes_importar(text, jsonb)            
 create or replace function public.saam_versao()
 returns int
 language sql immutable
-as $$ select 6 $$;
+as $$ select 7 $$;
 revoke all on function public.saam_versao() from public;
 grant execute on function public.saam_versao() to anon, authenticated;
 
