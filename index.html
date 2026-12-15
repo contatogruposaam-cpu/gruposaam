@@ -209,7 +209,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='15/12/2026 · versão 8 (todas as categorias)',BANCO_MIN=6;
+const VERSAO='15/12/2026 · versão 10 (ícone de carta em Envios)',BANCO_MIN=7;
 const CFG=window.SAAM_CFG||{};
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
 let BASE=limpa(CFG.url).replace(/\/+$/,''),KEY=limpa(CFG.key);
@@ -291,12 +291,12 @@ $('bioEntrar').onclick=async()=>{const b=get('bio');if(!b?.token)return;
   $('m1').textContent='Entrando…';const r=await chama('saam_entrar_bio',{p_token:b.token});
   if(!r.ok){if(r.erro==='sessao'){set('bio',null);$('fLogin').hidden=false;$('bioEntrar').hidden=$('usarSenha').hidden=true;$('m1').textContent='A biometria expirou. Entre com e-mail e senha.'}else $('m1').textContent=msgErro(r);return}
   sess=r;$('m1').textContent='';tela('painel')};
-const CATEGORIAS=[['educacoin','EducaCoin'],['financeiro','Financeiro'],['vendas','Vendas'],['clientes','Clientes'],['relatorios','Relatórios']];
-const NOMES=Object.fromEntries(CATEGORIAS),ICONES={financeiro:'💰',vendas:'🛒',relatorios:'📊'};let catK=null;
+const CATEGORIAS=[['educacoin','EducaCoin'],['financeiro','Financeiro'],['vendas','Vendas'],['clientes','Clientes'],['envios','Envios'],['relatorios','Relatórios']];
+const NOMES=Object.fromEntries(CATEGORIAS),ICONES={financeiro:'💰',vendas:'🛒',envios:'✉️',relatorios:'📊'};let catK=null;
 function abreCat(k){if(!podeCat(k)){semAcesso();return}catK=k;$('catIc').textContent=ICONES[k];$('catTit').textContent=NOMES[k];$('catTxt').textContent='Área de '+NOMES[k]+'. O conteúdo desta área será montado na próxima etapa.';tela('cat')}
 const semAcesso=()=>{$('perfil').textContent='Você não tem acesso a essa categoria.'};
 const podeCat=k=>ehAdmin()||(sess?.categorias||[]).includes(k);
-const CATS=[{ic:'🛠️',t:'Admin',adm:1,f:()=>tela('adm')},{k:'educacoin',img:1,t:'EducaCoin',cls:'coinbtn',f:()=>tela('coin')},{k:'financeiro',ic:'💰',t:'Finan&shy;ceiro',f:()=>abreCat('financeiro')},{k:'vendas',ic:'🛒',t:'Vendas',f:()=>abreCat('vendas')},{k:'clientes',ic:'👥',t:'Clientes',f:()=>tela('clientes')},{k:'relatorios',ic:'📊',t:'Relató&shy;rios',f:()=>abreCat('relatorios')}];
+const CATS=[{ic:'🛠️',t:'Admin',adm:1,f:()=>tela('adm')},{k:'educacoin',img:1,t:'EducaCoin',cls:'coinbtn',f:()=>tela('coin')},{k:'financeiro',ic:'💰',t:'Finan&shy;ceiro',f:()=>abreCat('financeiro')},{k:'vendas',ic:'🛒',t:'Vendas',f:()=>abreCat('vendas')},{k:'clientes',ic:'👥',t:'Clientes',f:()=>tela('clientes')},{k:'envios',ic:'✉️',t:'Envios',f:()=>abreCat('envios')},{k:'relatorios',ic:'📊',t:'Relató&shy;rios',f:()=>abreCat('relatorios')}];
 function montaOrb(){orb.querySelectorAll('.item').forEach(b=>b.remove());const l=CATS.filter(c=>c.adm?ehAdmin():podeCat(c.k));
   l.forEach((c,i)=>{const a=-Math.PI/2+i*2*Math.PI/l.length,b=document.createElement('button');b.type='button';b.className='item '+(c.cls||(c.f?'':'vazio'));
     if(c.img){b.setAttribute('aria-label',c.t);b.style.backgroundImage='url('+COIN+')';b.style.backgroundSize='cover';b.style.backgroundPosition='center'}else b.innerHTML='<span class="ic" aria-hidden="true">'+c.ic+'</span><span>'+c.t+'</span>';
