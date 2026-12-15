@@ -243,9 +243,10 @@ $('fAdm').onsubmit=async e=>{e.preventDefault();if(!ehAdmin())return;const bt=$(
   limpaEd(ed?'Usuário atualizado.'+(r.senha_resetada?' A senha voltou para 123456.':''):'Usuário cadastrado como '+rotulo(papel).toLowerCase()+'. Senha inicial: 123456. Ele cria a nova senha no primeiro acesso. Marque abaixo as categorias que ele pode acessar.');await lista()};
 $('sair').onclick=()=>{const t=sess?.token;sess=null;tela('login');if(t)chama('saam_sair',{p_token:t})};
 $('usarSenha').onclick=()=>{$('fLogin').hidden=false;$('bioEntrar').hidden=$('usarSenha').hidden=true;$('m1').textContent=''};
-const batida=()=>{if(sess&&!document.hidden)chama('saam_presenca',{p_token:sess.token}).then(r=>{if(!r.ok){if(r.erro==='sessao')expirou(r);return}if(r.categorias&&JSON.stringify(r.categorias)!==JSON.stringify(sess.categorias)){sess.categorias=r.categorias;if(!$('painel').hidden)montaOrb();if(!$('coin').hidden&&!podeCat('educacoin'))tela('painel')}})};
+const batida=()=>{if(sess&&!document.hidden)chama('saam_presenca',{p_token:sess.token}).then(r=>{if(!r.ok){if(r.erro==='sessao')expirou(r);return}if(r.categorias&&JSON.stringify(r.categorias)!==JSON.stringify(sess.categorias)){sess.categorias=r.categorias;if(!$('painel').hidden)montaOrb();if(!$('coin').hidden&&!podeCat('educacoin'))tela('painel');if(!$('clientes').hidden&&!podeCat('clientes'))tela('painel')}})};
 setInterval(batida,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)batida()});
 setInterval(()=>{if(sess&&!$('adm').hidden&&!document.hidden&&![...$('lista').querySelectorAll('button')].some(b=>b.textContent==='Confirmar'))lista(true)},30000);
+document.querySelectorAll('.ver').forEach(p=>p.textContent='Site: '+VERSAO);
 tela('login');
 </script>
 </body>
