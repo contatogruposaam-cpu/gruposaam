@@ -385,5 +385,165 @@ $$;
 revoke all on function public.saam_categorias(text, text, jsonb) from public;
 grant execute on function public.saam_categorias(text, text, jsonb) to anon, authenticated;
 
+-- =====================================================================
+-- CLIENTES (categoria Clientes)
+-- =====================================================================
+create table if not exists public.saam_clientes (
+  id         bigint generated always as identity primary key,
+  nome       text not null,
+  email      text,
+  telefone   text,
+  criado_em  timestamptz not null default now(),
+  criado_por text
+);
+create unique index if not exists saam_clientes_email_unico
+  on public.saam_clientes (lower(email)) where email is not null;
+alter table public.saam_clientes enable row level security;
+revoke all on public.saam_clientes from anon, authenticated;
+
+-- função interna: devolve o motivo da recusa (ou vazio se a pessoa pode usar a categoria)
+create or replace function public.saam_checa(u public.saam_usuarios, p_cat text)
+returns text
+language sql immutable
+as $$
+  select case when u.email is null then 'sessao'
+              when u.papel = 'master' or p_cat = any(coalesce(u.categorias, '{}'::text[])) then null
+              else 'sem_permissao' end
+$$;
+revoke all on function public.saam_checa(public.saam_usuarios, text) from public, anon, authenticated;
+
+create or replace function public.saam_clientes_listar(p_token text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; e text;
+begin
+  u := saam_quem(p_token);
+  e := saam_checa(u, 'clientes');
+  if e is not null then return jsonb_build_object('ok', false, 'erro', e); end if;
+  return jsonb_build_object('ok', true, 'clientes', coalesce((
+    select jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'email', c.email, 'telefone', c.telefone)
+                     order by lower(c.nome), c.id)
+    from saam_clientes c), '[]'::jsonb));
+end
+$$;
+
+create or replace function public.saam_cliente_salvar(
+  p_token text, p_id bigint, p_nome text, p_email text, p_telefone text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  u saam_usuarios; er text;
+  n  text := left(trim(coalesce(p_nome, '')), 120);
+  em text := nullif(lower(left(trim(coalesce(p_email, '')), 120)), '');
+  t  text := nullif(left(trim(coalesce(p_telefone, '')), 30), '');
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'clientes');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  if n = '' then return jsonb_build_object('ok', false, 'erro', 'invalido'); end if;
+  if em is not null and em !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
+    return jsonb_build_object('ok', false, 'erro', 'email_invalido');
+  end if;
+
+  if p_id is null then
+    if em is not null and exists (select 1 from saam_clientes where lower(email) = em) then
+      return jsonb_build_object('ok', false, 'erro', 'email_duplicado');
+    end if;
+    if em is null and exists (select 1 from saam_clientes
+                              where email is null and lower(nome) = lower(n) and coalesce(telefone, '') = coalesce(t, '')) then
+      return jsonb_build_object('ok', false, 'erro', 'cliente_duplicado');
+    end if;
+    insert into saam_clientes(nome, email, telefone, criado_por) values (n, em, t, u.email);
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if not exists (select 1 from saam_clientes where id = p_id) then
+    return jsonb_build_object('ok', false, 'erro', 'nao_encontrado');
+  end if;
+  if em is not null and exists (select 1 from saam_clientes where lower(email) = em and id <> p_id) then
+    return jsonb_build_object('ok', false, 'erro', 'email_duplicado');
+  end if;
+  update saam_clientes set nome = n, email = em, telefone = t where id = p_id;
+  return jsonb_build_object('ok', true);
+end
+$$;
+
+create or replace function public.saam_cliente_remover(p_token text, p_id bigint)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; er text;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'clientes');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  delete from saam_clientes where id = p_id;
+  if not found then return jsonb_build_object('ok', false, 'erro', 'nao_encontrado'); end if;
+  return jsonb_build_object('ok', true);
+end
+$$;
+
+-- importação em lote (planilha): ignora e-mails que já existem e linhas inválidas
+create or replace function public.saam_clientes_importar(p_token text, p_linhas jsonb)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  u saam_usuarios; er text; r jsonb;
+  n text; em text; t text;
+  novos int := 0; dup int := 0; inv int := 0;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'clientes');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  if p_linhas is null or jsonb_typeof(p_linhas) <> 'array' or jsonb_array_length(p_linhas) > 2000 then
+    return jsonb_build_object('ok', false, 'erro', 'invalido');
+  end if;
+
+  for r in select value from jsonb_array_elements(p_linhas) loop
+    n  := left(trim(coalesce(r->>'nome', '')), 120);
+    em := nullif(lower(left(trim(coalesce(r->>'email', '')), 120)), '');
+    t  := nullif(left(trim(coalesce(r->>'telefone', '')), 30), '');
+    if n = '' or (em is not null and em !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$') then
+      inv := inv + 1; continue;
+    end if;
+    if em is not null and exists (select 1 from saam_clientes where lower(email) = em) then
+      dup := dup + 1; continue;
+    end if;
+    if em is null and exists (select 1 from saam_clientes
+                              where email is null and lower(nome) = lower(n) and coalesce(telefone, '') = coalesce(t, '')) then
+      dup := dup + 1; continue;
+    end if;
+    insert into saam_clientes(nome, email, telefone, criado_por) values (n, em, t, u.email);
+    novos := novos + 1;
+  end loop;
+
+  return jsonb_build_object('ok', true, 'novos', novos, 'duplicados', dup, 'invalidos', inv);
+end
+$$;
+
+revoke all on function public.saam_clientes_listar(text)                              from public;
+revoke all on function public.saam_cliente_salvar(text, bigint, text, text, text)     from public;
+revoke all on function public.saam_cliente_remover(text, bigint)                      from public;
+revoke all on function public.saam_clientes_importar(text, jsonb)                     from public;
+grant execute on function public.saam_clientes_listar(text)                           to anon, authenticated;
+grant execute on function public.saam_cliente_salvar(text, bigint, text, text, text)  to anon, authenticated;
+grant execute on function public.saam_cliente_remover(text, bigint)                   to anon, authenticated;
+grant execute on function public.saam_clientes_importar(text, jsonb)                  to anon, authenticated;
+
+-- ---------- versão do banco (o site confere e avisa se estiver desatualizado) ----------
+create or replace function public.saam_versao()
+returns int
+language sql immutable
+as $$ select 6 $$;
+revoke all on function public.saam_versao() from public;
+grant execute on function public.saam_versao() to anon, authenticated;
+
 -- ---------- avisa a API do Supabase que as funções novas existem ----------
 notify pgrst, 'reload schema';
