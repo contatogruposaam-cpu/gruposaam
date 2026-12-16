@@ -541,9 +541,154 @@ grant execute on function public.saam_clientes_importar(text, jsonb)            
 create or replace function public.saam_versao()
 returns int
 language sql immutable
-as $$ select 7 $$;
+as $$ select 8 $$;
 revoke all on function public.saam_versao() from public;
 grant execute on function public.saam_versao() to anon, authenticated;
+
+-- =====================================================================
+-- ENVIOS (categoria Envios) - modelos de e-mail e rastreio de cliques
+-- =====================================================================
+create table if not exists public.saam_modelos (
+  etapa        int primary key check (etapa in (1,2,3)),
+  assunto      text not null default '',
+  corpo        text not null default '',
+  imagem_url   text,
+  link_destino text,
+  atualizado_em timestamptz not null default now()
+);
+alter table public.saam_modelos enable row level security;
+revoke all on public.saam_modelos from anon, authenticated;
+
+insert into public.saam_modelos (etapa, assunto, corpo, link_destino) values
+  (1, 'Dê o primeiro passo com a gente', 'Olá! Preparamos uma novidade para você. Toque na imagem abaixo para conferir.', 'https://walletedctk.com/infinity/convite/INF-6FDA5094B7164F129AD7EAEDEFF33A03'),
+  (2, '', '', null),
+  (3, '', '', null)
+on conflict (etapa) do nothing;
+
+create table if not exists public.saam_envios (
+  id          bigint generated always as identity primary key,
+  cliente_id  bigint not null references public.saam_clientes(id) on delete cascade,
+  etapa       int not null check (etapa in (1,2,3)),
+  codigo      text not null unique,
+  enviado_em  timestamptz,
+  clicado_em  timestamptz,
+  criado_em   timestamptz not null default now(),
+  unique (cliente_id, etapa)
+);
+alter table public.saam_envios enable row level security;
+revoke all on public.saam_envios from anon, authenticated;
+
+create or replace function public.saam_modelos_listar(p_token text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; er text;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'envios');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  return jsonb_build_object('ok', true, 'modelos', coalesce((
+    select jsonb_agg(jsonb_build_object('etapa', m.etapa, 'assunto', m.assunto, 'corpo', m.corpo,
+                                         'imagem_url', m.imagem_url, 'link_destino', m.link_destino) order by m.etapa)
+    from saam_modelos m), '[]'::jsonb));
+end
+$$;
+
+create or replace function public.saam_modelo_salvar(
+  p_token text, p_etapa int, p_assunto text, p_corpo text, p_imagem_url text, p_link_destino text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; er text;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'envios');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  if p_etapa not in (1,2,3) then return jsonb_build_object('ok', false, 'erro', 'invalido'); end if;
+  update saam_modelos set
+    assunto = left(trim(coalesce(p_assunto, '')), 200),
+    corpo = left(coalesce(p_corpo, ''), 4000),
+    imagem_url = nullif(left(trim(coalesce(p_imagem_url, '')), 600), ''),
+    link_destino = nullif(left(trim(coalesce(p_link_destino, '')), 600), ''),
+    atualizado_em = now()
+  where etapa = p_etapa;
+  return jsonb_build_object('ok', true);
+end
+$$;
+
+create or replace function public.saam_envios_listar(p_token text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; er text;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'envios');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  return jsonb_build_object('ok', true, 'clientes', coalesce((
+    select jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'email', c.email,
+      'etapas', (select jsonb_object_agg(e.etapa, jsonb_build_object('enviado_em', e.enviado_em, 'clicado_em', e.clicado_em))
+                 from saam_envios e where e.cliente_id = c.id))
+      order by lower(c.nome), c.id)
+    from saam_clientes c), '[]'::jsonb));
+end
+$$;
+
+create or replace function public.saam_envio_marcar(p_token text, p_cliente_id bigint, p_etapa int)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; er text; cod text;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'envios');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  if p_etapa not in (1,2,3) then return jsonb_build_object('ok', false, 'erro', 'invalido'); end if;
+  if not exists (select 1 from saam_clientes where id = p_cliente_id) then
+    return jsonb_build_object('ok', false, 'erro', 'nao_encontrado');
+  end if;
+
+  insert into saam_envios(cliente_id, etapa, codigo, enviado_em)
+  values (p_cliente_id, p_etapa, encode(gen_random_bytes(20), 'hex'), now())
+  on conflict (cliente_id, etapa) do update set enviado_em = now()
+  returning codigo into cod;
+
+  return jsonb_build_object('ok', true, 'codigo', cod);
+end
+$$;
+
+-- a pessoa que recebeu o e-mail clica no link; ninguém precisa estar logado para isso
+create or replace function public.saam_clique(p_codigo text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare et int; destino text;
+begin
+  update saam_envios set clicado_em = coalesce(clicado_em, now())
+  where codigo = trim(coalesce(p_codigo, ''))
+  returning etapa into et;
+  if et is null then return jsonb_build_object('ok', false, 'erro', 'nao_encontrado'); end if;
+  select link_destino into destino from saam_modelos where etapa = et;
+  if destino is null then return jsonb_build_object('ok', false, 'erro', 'sem_destino'); end if;
+  return jsonb_build_object('ok', true, 'destino', destino);
+end
+$$;
+
+revoke all on function public.saam_modelos_listar(text)                                        from public;
+revoke all on function public.saam_modelo_salvar(text, int, text, text, text, text)             from public;
+revoke all on function public.saam_envios_listar(text)                                          from public;
+revoke all on function public.saam_envio_marcar(text, bigint, int)                               from public;
+revoke all on function public.saam_clique(text)                                                 from public;
+grant execute on function public.saam_modelos_listar(text)                                       to anon, authenticated;
+grant execute on function public.saam_modelo_salvar(text, int, text, text, text, text)            to anon, authenticated;
+grant execute on function public.saam_envios_listar(text)                                         to anon, authenticated;
+grant execute on function public.saam_envio_marcar(text, bigint, int)                              to anon, authenticated;
+grant execute on function public.saam_clique(text)                                                to anon, authenticated;
 
 -- ---------- avisa a API do Supabase que as funções novas existem ----------
 notify pgrst, 'reload schema';
