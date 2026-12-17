@@ -258,7 +258,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='16/12/2026 · versão 11 (Envios: modelos e rastreio)',BANCO_MIN=8;
+const VERSAO='16/12/2026 · versão 12 (envio automático de e-mail)',BANCO_MIN=8;
 const CFG=window.SAAM_CFG||{};
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
 let BASE=limpa(CFG.url).replace(/\/+$/,''),KEY=limpa(CFG.key);
