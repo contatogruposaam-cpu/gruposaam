@@ -541,7 +541,7 @@ grant execute on function public.saam_clientes_importar(text, jsonb)            
 create or replace function public.saam_versao()
 returns int
 language sql immutable
-as $$ select 8 $$;
+as $$ select 9 $$;
 revoke all on function public.saam_versao() from public;
 grant execute on function public.saam_versao() to anon, authenticated;
 
@@ -572,9 +572,11 @@ create table if not exists public.saam_envios (
   codigo      text not null unique,
   enviado_em  timestamptz,
   clicado_em  timestamptz,
+  confirmado_em timestamptz,
   criado_em   timestamptz not null default now(),
   unique (cliente_id, etapa)
 );
+alter table public.saam_envios add column if not exists confirmado_em timestamptz;
 alter table public.saam_envios enable row level security;
 revoke all on public.saam_envios from anon, authenticated;
 
@@ -630,7 +632,7 @@ begin
   if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
   return jsonb_build_object('ok', true, 'clientes', coalesce((
     select jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'email', c.email,
-      'etapas', (select jsonb_object_agg(e.etapa, jsonb_build_object('enviado_em', e.enviado_em, 'clicado_em', e.clicado_em))
+      'etapas', (select jsonb_object_agg(e.etapa, jsonb_build_object('enviado_em', e.enviado_em, 'clicado_em', e.clicado_em, 'confirmado_em', e.confirmado_em))
                  from saam_envios e where e.cliente_id = c.id))
       order by lower(c.nome), c.id)
     from saam_clientes c), '[]'::jsonb));
@@ -669,7 +671,7 @@ set search_path = public, extensions
 as $$
 declare et int; destino text;
 begin
-  update saam_envios set clicado_em = coalesce(clicado_em, now())
+  update saam_envios set clicado_em = coalesce(clicado_em, now()), confirmado_em = coalesce(confirmado_em, now())
   where codigo = trim(coalesce(p_codigo, ''))
   returning etapa into et;
   if et is null then return jsonb_build_object('ok', false, 'erro', 'nao_encontrado'); end if;
@@ -689,6 +691,28 @@ grant execute on function public.saam_modelo_salvar(text, int, text, text, text,
 grant execute on function public.saam_envios_listar(text)                                         to anon, authenticated;
 grant execute on function public.saam_envio_marcar(text, bigint, int)                              to anon, authenticated;
 grant execute on function public.saam_clique(text)                                                to anon, authenticated;
+
+-- o master (ou quem tem a categoria Envios) confirma a etapa na mão, mesmo sem o cliente ter clicado
+create or replace function public.saam_envio_confirmar(p_token text, p_cliente_id bigint, p_etapa int)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; er text;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'envios');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  if p_etapa not in (1,2,3) then return jsonb_build_object('ok', false, 'erro', 'invalido'); end if;
+  update saam_envios set confirmado_em = coalesce(confirmado_em, now())
+  where cliente_id = p_cliente_id and etapa = p_etapa and enviado_em is not null;
+  if not found then return jsonb_build_object('ok', false, 'erro', 'nao_enviado'); end if;
+  return jsonb_build_object('ok', true);
+end
+$$;
+
+revoke all on function public.saam_envio_confirmar(text, bigint, int) from public;
+grant execute on function public.saam_envio_confirmar(text, bigint, int) to anon, authenticated;
 
 -- ---------- avisa a API do Supabase que as funções novas existem ----------
 notify pgrst, 'reload schema';

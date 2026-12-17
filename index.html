@@ -102,6 +102,8 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
 #tabEnv td.etc{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #tabEnv td.etc::before{content:attr(data-et);font-weight:600;opacity:.7}
 }
+.progresso{font-size:.68rem;font-weight:600;color:var(--a);opacity:.8}
+.bs{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -258,7 +260,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='16/12/2026 · versão 13 (nome da função configurável)',BANCO_MIN=8;
+const VERSAO='17/12/2026 · versão 14 (confirmação de etapa)',BANCO_MIN=9;
 const CFG=window.SAAM_CFG||{};
 const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
@@ -270,7 +272,7 @@ const diag=!window.SAAM_CFG?'O arquivo config.js não foi encontrado no GitHub. 
  :!/^https:\/\/[^\s\/]+\.[^\s\/]+$/.test(BASE)?'A URL no config.js parece errada. Ela deve ser parecida com https://abcdefgh.supabase.co'
  :KEY.length<20?'A chave no config.js parece incompleta. Copie a Publishable key inteira.':'';
 const configurado=!diag;
-const ERROS={nao_cadastrado:'Usuário não cadastrado.',senha_incorreta:'Senha incorreta.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos.',sessao:'Sua sessão expirou. Entre de novo.',sem_permissao:'Você não tem permissão para isso.',invalido:'Preencha o nome e, se informar e-mail, um e-mail válido.',sem_modelo:'Preencha o assunto do modelo dessa etapa antes de enviar.',sem_email:'Esse cliente não tem e-mail cadastrado.',config_servidor:'O envio automático ainda não foi configurado no servidor (faltam os dados do Gmail nos Secrets da função).',falha_envio:'O Gmail recusou o envio. Confira o e-mail e a senha de aplicativo configurados nos Secrets.',funcao_ausente:'O envio automático ainda não foi publicado no Supabase (função enviar-email).',email_invalido:'E-mail inválido.',email_duplicado:'Já existe um cliente com esse e-mail.',cliente_duplicado:'Esse cliente já está cadastrado.',ja_cadastrado:'Esse e-mail já está cadastrado.',matricula_duplicada:'Essa matrícula já está em uso por outro usuário.',nao_encontrado:'Usuário não encontrado.',curta:'Use 8 ou mais caracteres, diferente da senha padrão.',rede:'Sem conexão com o servidor. Verifique a internet e tente de novo.',banco:'O banco ainda não tem as tabelas ou funções. Rode de novo o arquivo banco.sql no Supabase e espere o aviso Success.',url:'Endereço do banco incorreto. No config.js use só a Project URL, no formato https://xxxx.supabase.co',chave:'Chave do banco incorreta. Confira a Publishable key no config.js.',config:diag};
+const ERROS={nao_cadastrado:'Usuário não cadastrado.',senha_incorreta:'Senha incorreta.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos.',sessao:'Sua sessão expirou. Entre de novo.',sem_permissao:'Você não tem permissão para isso.',invalido:'Preencha o nome e, se informar e-mail, um e-mail válido.',sem_modelo:'Preencha o assunto do modelo dessa etapa antes de enviar.',nao_enviado:'Essa etapa ainda não foi enviada para esse cliente.',sem_email:'Esse cliente não tem e-mail cadastrado.',config_servidor:'O envio automático ainda não foi configurado no servidor (faltam os dados do Gmail nos Secrets da função).',falha_envio:'O Gmail recusou o envio. Confira o e-mail e a senha de aplicativo configurados nos Secrets.',funcao_ausente:'O envio automático ainda não foi publicado no Supabase (função enviar-email).',email_invalido:'E-mail inválido.',email_duplicado:'Já existe um cliente com esse e-mail.',cliente_duplicado:'Esse cliente já está cadastrado.',ja_cadastrado:'Esse e-mail já está cadastrado.',matricula_duplicada:'Essa matrícula já está em uso por outro usuário.',nao_encontrado:'Usuário não encontrado.',curta:'Use 8 ou mais caracteres, diferente da senha padrão.',rede:'Sem conexão com o servidor. Verifique a internet e tente de novo.',banco:'O banco ainda não tem as tabelas ou funções. Rode de novo o arquivo banco.sql no Supabase e espere o aviso Success.',url:'Endereço do banco incorreto. No config.js use só a Project URL, no formato https://xxxx.supabase.co',chave:'Chave do banco incorreta. Confira a Publishable key no config.js.',config:diag};
 const msgErro=r=>(ERROS[r&&r.erro]||'Não foi possível concluir. Tente de novo.')+(r&&r.detalhe?' ['+r.detalhe+']':'');
 async function chama(fn,args){
   if(!configurado)return{ok:false,erro:'config'};
@@ -381,26 +383,35 @@ async function checaBanco(){const av=$('avisoBanco');av.hidden=true;if(!ehAdmin(
 let modelos=[],envios=[];
 const mesesCurtos=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const fmtData=iso=>{if(!iso)return'';const d=new Date(iso);return String(d.getDate()).padStart(2,'0')+' '+mesesCurtos[d.getMonth()]+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+let carregandoEnvios=false;
 async function carregaEnvios(){
-  $('m6').textContent='';$('fModelo').hidden=true;
-  const[rm,re]=await Promise.all([chama('saam_modelos_listar',{p_token:sess.token}),chama('saam_envios_listar',{p_token:sess.token})]);
-  if(!rm.ok){if(!expirou(rm))$('m6').textContent=msgErro(rm);return}
-  if(!re.ok){if(!expirou(re))$('m6').textContent=msgErro(re);return}
-  modelos=rm.modelos;envios=re.clientes;renderEnvios()}
+  if(carregandoEnvios)return;carregandoEnvios=true;$('fModelo').hidden=true;
+  try{
+    const[rm,re]=await Promise.all([chama('saam_modelos_listar',{p_token:sess.token}),chama('saam_envios_listar',{p_token:sess.token})]);
+    if(!rm.ok){if(!expirou(rm))$('m6').textContent=msgErro(rm);return}
+    if(!re.ok){if(!expirou(re))$('m6').textContent=msgErro(re);return}
+    modelos=rm.modelos;envios=re.clientes;renderEnvios()
+  }finally{carregandoEnvios=false}}
 function renderEnvios(){
   $('envTotal').textContent=envios.length?envios.length+(envios.length===1?' cliente':' clientes'):'Nenhum cliente cadastrado ainda. Cadastre em Clientes.';
   const tb=$('tabEnv').tBodies[0];tb.replaceChildren();
-  envios.forEach(c=>{const tr=tb.insertRow();tr.insertCell().textContent=c.nome;const tdE=tr.insertCell();tdE.textContent=c.email||'(sem e-mail)';
+  envios.forEach(c=>{const tr=tb.insertRow();
+    const tdN=tr.insertCell();tdN.textContent=c.nome;
+    const etapas=c.etapas||{},prox=[1,2,3].find(e=>!etapas[e]?.confirmado_em);
+    const prg=document.createElement('span');prg.className='progresso';prg.textContent=prox?'Próxima: Etapa '+prox:'✓ Concluído';tdN.append(document.createElement('br'),prg);
+    const tdE=tr.insertCell();tdE.textContent=c.email||'(sem e-mail)';
     [1,2,3].forEach(et=>{const td=tr.insertCell();td.className='etc';td.dataset.et='Etapa '+et;
-      const info=(c.etapas||{})[et],s=document.createElement('span'),b=document.createElement('button');b.type='button';b.className='sec';
-      if(info?.clicado_em){s.className='statusenv ok';s.textContent='Clicou em '+fmtData(info.clicado_em)}
-      else if(info?.enviado_em){s.className='statusenv enviado';s.textContent='Enviado '+fmtData(info.enviado_em)}
-      else{s.className='statusenv nao';s.textContent='Não enviado'}
-      b.textContent=info?.enviado_em?'Reenviar':'Enviar';
+      const info=etapas[et]||{},s=document.createElement('span'),w=document.createElement('div'),bs=document.createElement('div');bs.className='bs';
+      const bEnv=document.createElement('button');bEnv.type='button';bEnv.className='sec';
+      if(info.confirmado_em){s.className='statusenv ok';s.textContent=(info.clicado_em?'Clicou':'Confirmado')+' em '+fmtData(info.confirmado_em);bEnv.textContent='Reenviar'}
+      else if(info.enviado_em){s.className='statusenv enviado';s.textContent='Enviado '+fmtData(info.enviado_em);bEnv.textContent='Reenviar';
+        const bConf=document.createElement('button');bConf.type='button';bConf.className='sec';bConf.textContent='Confirmar';
+        bConf.onclick=()=>confirmarEtapa(c,et,bConf);bs.append(bConf)}
+      else{s.className='statusenv nao';s.textContent='Não enviado';bEnv.textContent='Enviar'}
       const mod=modelos.find(m=>m.etapa===et),semMod=!mod||!mod.assunto||!c.email;
-      b.disabled=semMod;if(!c.email)b.title='Esse cliente não tem e-mail cadastrado';else if(!mod?.assunto)b.title='Preencha o modelo dessa etapa antes de enviar';
-      b.onclick=()=>enviarPara(c,et,b);
-      const w=document.createElement('div');w.append(s,b);td.append(w)});
+      bEnv.disabled=semMod;if(!c.email)bEnv.title='Esse cliente não tem e-mail cadastrado';else if(!mod?.assunto)bEnv.title='Preencha o modelo dessa etapa antes de enviar';
+      bEnv.onclick=()=>enviarPara(c,et,bEnv);bs.append(bEnv);
+      w.append(s,bs);td.append(w)});
   })}
 async function enviarPara(c,et,bt){
   const mod=modelos.find(m=>m.etapa===et)||{};
@@ -434,6 +445,13 @@ $('fModelo').onsubmit=async e=>{e.preventDefault();const et=+$('fModelo').datase
   if(!r.ok){if(!expirou(r))$('m6').textContent=msgErro(r);return}
   $('fModelo').hidden=true;$('m6').textContent='Modelo da Etapa '+et+' salvo.';await carregaEnvios()};
 $('enviosVoltar').onclick=()=>tela('painel');
+async function confirmarEtapa(c,et,bt){
+  bt.disabled=true;bt.textContent='Confirmando…';
+  const r=await chama('saam_envio_confirmar',{p_token:sess.token,p_cliente_id:c.id,p_etapa:et});
+  bt.disabled=false;bt.textContent='Confirmar';
+  if(!r.ok){if(!expirou(r))$('m6').textContent=msgErro(r);return}
+  $('m6').textContent='Etapa '+et+' de '+c.nome+' confirmada.';await carregaEnvios()}
+setInterval(()=>{if(sess&&!$('envios').hidden&&!document.hidden)carregaEnvios()},20000);
 /* ---------- CLIENTES ---------- */
 let clientes=[],edCli=null,mostra=100,pend=[],stats={inv:0,dup:0};
 const reEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
