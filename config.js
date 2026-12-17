@@ -6,6 +6,6 @@
 // =====================================================================
 window.SAAM_CFG = {
   url: "https://xirzttibcslglhgxzwgq.supabase.co",   // exemplo: https://abcdefgh.supabase.co
-  key: "sb_publishable_03DPBthMcmAb2LnrfWDjnA_1j0DpUhf"     // começa com sb_publishable_
+  key: "sb_publishable_03DPBthMcmAb2LnrfWDjnA_1j0DpUhf",     // começa com sb_publishable_
   funcaoEnvio: "bright-action"
 };
