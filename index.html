@@ -258,8 +258,9 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='16/12/2026 · versão 12 (envio automático de e-mail)',BANCO_MIN=8;
+const VERSAO='16/12/2026 · versão 13 (nome da função configurável)',BANCO_MIN=8;
 const CFG=window.SAAM_CFG||{};
+const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
 let BASE=limpa(CFG.url).replace(/\/+$/,''),KEY=limpa(CFG.key);
 if(BASE&&!/^https?:\/\//i.test(BASE)&&!/COLE_AQUI/.test(BASE))BASE='https://'+BASE;
@@ -269,7 +270,7 @@ const diag=!window.SAAM_CFG?'O arquivo config.js não foi encontrado no GitHub. 
  :!/^https:\/\/[^\s\/]+\.[^\s\/]+$/.test(BASE)?'A URL no config.js parece errada. Ela deve ser parecida com https://abcdefgh.supabase.co'
  :KEY.length<20?'A chave no config.js parece incompleta. Copie a Publishable key inteira.':'';
 const configurado=!diag;
-const ERROS={nao_cadastrado:'Usuário não cadastrado.',senha_incorreta:'Senha incorreta.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos.',sessao:'Sua sessão expirou. Entre de novo.',sem_permissao:'Você não tem permissão para isso.',invalido:'Preencha o nome e, se informar e-mail, um e-mail válido.',email_invalido:'E-mail inválido.',email_duplicado:'Já existe um cliente com esse e-mail.',cliente_duplicado:'Esse cliente já está cadastrado.',ja_cadastrado:'Esse e-mail já está cadastrado.',matricula_duplicada:'Essa matrícula já está em uso por outro usuário.',nao_encontrado:'Usuário não encontrado.',curta:'Use 8 ou mais caracteres, diferente da senha padrão.',rede:'Sem conexão com o servidor. Verifique a internet e tente de novo.',banco:'O banco ainda não tem as tabelas ou funções. Rode de novo o arquivo banco.sql no Supabase e espere o aviso Success.',url:'Endereço do banco incorreto. No config.js use só a Project URL, no formato https://xxxx.supabase.co',chave:'Chave do banco incorreta. Confira a Publishable key no config.js.',config:diag};
+const ERROS={nao_cadastrado:'Usuário não cadastrado.',senha_incorreta:'Senha incorreta.',bloqueado:'Muitas tentativas erradas. Aguarde 15 minutos.',sessao:'Sua sessão expirou. Entre de novo.',sem_permissao:'Você não tem permissão para isso.',invalido:'Preencha o nome e, se informar e-mail, um e-mail válido.',sem_modelo:'Preencha o assunto do modelo dessa etapa antes de enviar.',sem_email:'Esse cliente não tem e-mail cadastrado.',config_servidor:'O envio automático ainda não foi configurado no servidor (faltam os dados do Gmail nos Secrets da função).',falha_envio:'O Gmail recusou o envio. Confira o e-mail e a senha de aplicativo configurados nos Secrets.',funcao_ausente:'O envio automático ainda não foi publicado no Supabase (função enviar-email).',email_invalido:'E-mail inválido.',email_duplicado:'Já existe um cliente com esse e-mail.',cliente_duplicado:'Esse cliente já está cadastrado.',ja_cadastrado:'Esse e-mail já está cadastrado.',matricula_duplicada:'Essa matrícula já está em uso por outro usuário.',nao_encontrado:'Usuário não encontrado.',curta:'Use 8 ou mais caracteres, diferente da senha padrão.',rede:'Sem conexão com o servidor. Verifique a internet e tente de novo.',banco:'O banco ainda não tem as tabelas ou funções. Rode de novo o arquivo banco.sql no Supabase e espere o aviso Success.',url:'Endereço do banco incorreto. No config.js use só a Project URL, no formato https://xxxx.supabase.co',chave:'Chave do banco incorreta. Confira a Publishable key no config.js.',config:diag};
 const msgErro=r=>(ERROS[r&&r.erro]||'Não foi possível concluir. Tente de novo.')+(r&&r.detalhe?' ['+r.detalhe+']':'');
 async function chama(fn,args){
   if(!configurado)return{ok:false,erro:'config'};
@@ -280,6 +281,15 @@ async function chama(fn,args){
     if(r.status===401)return{ok:false,erro:'chave',detalhe:det};
     if(r.status===404)return{ok:false,erro:c&&c.code&&c.code!=='PGRST125'?'banco':'url',detalhe:det};
     if(!r.ok||c===null)return{ok:false,erro:r.status===403||(c&&c.code)?'banco':'rede',detalhe:det};
+    return c}
+  catch(e){return{ok:false,erro:'rede'}}}
+async function chamaEdge(fn,args){
+  if(!configurado)return{ok:false,erro:'config'};
+  try{const h={'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY};
+    const r=await fetch(BASE+'/functions/v1/'+fn,{method:'POST',headers:h,body:JSON.stringify(args)});
+    let c=null;try{c=await r.json()}catch(e){}
+    if(r.status===404||r.status===401&&!c)return{ok:false,erro:'funcao_ausente'};
+    if(!r.ok||c===null)return{ok:false,erro:'rede'};
     return c}
   catch(e){return{ok:false,erro:'rede'}}}
 let sess=null;
@@ -312,7 +322,7 @@ async function lista(quieto){
       mk('Senha padrão',async()=>{const x=await chama('saam_senha_padrao',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}$('m4').textContent='A senha de '+u.nome+' voltou para 123456.'},1),
       mk('Remover',async()=>{const x=await chama('saam_remover',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}if(ed===u.email)limpaEd('');await lista()},1));
     return li}))}
-function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'&&!podeCat('educacoin')){semAcesso();return}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}carregaEnvios()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');$('orbita').classList.remove('open');
+function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'&&!podeCat('educacoin')){semAcesso();return}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';carregaEnvios()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');$('orbita').classList.remove('open');
   if(id==='login'){$('user').value=get('lembrado')||'';$('lembrar').checked=!!get('lembrado');$('usarbio').checked=get('querBio')??true;$('pass').value='';const temBio=!!get('bio')?.token;$('m1').textContent=configurado?'':ERROS.config;$('fLogin').hidden=temBio;$('bioEntrar').hidden=$('usarSenha').hidden=!temBio;if(temBio)$('bioEntrar').click()}}
 $('fLogin').onsubmit=async e=>{e.preventDefault();const bt=$('fLogin').querySelector('button.full');bt.disabled=true;$('m1').textContent='Entrando…';
   const r=await chama('saam_login',{p_email:$('user').value,p_senha:$('pass').value});bt.disabled=false;
@@ -389,17 +399,31 @@ function renderEnvios(){
       b.textContent=info?.enviado_em?'Reenviar':'Enviar';
       const mod=modelos.find(m=>m.etapa===et),semMod=!mod||!mod.assunto||!c.email;
       b.disabled=semMod;if(!c.email)b.title='Esse cliente não tem e-mail cadastrado';else if(!mod?.assunto)b.title='Preencha o modelo dessa etapa antes de enviar';
-      b.onclick=()=>enviarPara(c,et);
+      b.onclick=()=>enviarPara(c,et,b);
       const w=document.createElement('div');w.append(s,b);td.append(w)});
   })}
-async function enviarPara(c,et){
-  const r=await chama('saam_envio_marcar',{p_token:sess.token,p_cliente_id:c.id,p_etapa:et});
-  if(!r.ok){if(!expirou(r))$('m6').textContent=msgErro(r);return}
-  const mod=modelos.find(m=>m.etapa===et)||{},link=location.origin+location.pathname+'?r='+r.codigo,
-    corpo=(mod.corpo||'')+'\n\n'+(mod.imagem_url?'Veja a imagem: '+mod.imagem_url+'\n':'')+'Toque aqui: '+link;
-  window.open('https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(c.email)+'&su='+encodeURIComponent(mod.assunto||'')+'&body='+encodeURIComponent(corpo),'_blank');
-  $('m6').textContent='Rascunho aberto no Gmail para '+c.nome+'. Confira e toque em Enviar lá — use a conta contato.gruposaam@gmail.com.';
+async function enviarPara(c,et,bt){
+  const mod=modelos.find(m=>m.etapa===et)||{};
+  if(bt){bt.disabled=true;bt.dataset.txt=bt.textContent;bt.textContent='Enviando…'}
+  $('m6').textContent='Enviando o e-mail para '+c.nome+'…';
+  const r=await chamaEdge(FN_ENVIO,{token:sess.token,cliente_id:c.id,etapa:et,origem:location.origin+location.pathname});
+  if(bt){bt.disabled=false;bt.textContent=bt.dataset.txt}
+  if(!r.ok){
+    if(expirou(r))return;
+    const falhaServidor=r.erro==='funcao_ausente'||r.erro==='config_servidor'||r.erro==='falha_envio'||r.erro==='rede';
+    $('m6').textContent=msgErro(r)+(falhaServidor?' Você ainda pode abrir um rascunho no Gmail e enviar manualmente.':'');
+    if(falhaServidor)mostraFallback(c,et,mod);
+    return}
+  $('m6').textContent='E-mail enviado para '+c.nome+' ('+(c.email)+').';
   await carregaEnvios()}
+function mostraFallback(c,et,mod){
+  const m6=$('m6'),b=document.createElement('button');b.type='button';b.className='sec';b.style.cssText='display:block;margin-top:8px;padding:6px 12px;font-size:.78rem';
+  b.textContent='Abrir rascunho no Gmail para '+c.nome;
+  b.onclick=async()=>{const r=await chama('saam_envio_marcar',{p_token:sess.token,p_cliente_id:c.id,p_etapa:et});if(!r.ok){if(!expirou(r))m6.textContent=msgErro(r);return}
+    const link=location.origin+location.pathname+'?r='+r.codigo,corpo=(mod.corpo||'')+'\n\n'+(mod.imagem_url?'Veja a imagem: '+mod.imagem_url+'\n':'')+'Toque aqui: '+link;
+    window.open('https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(c.email)+'&su='+encodeURIComponent(mod.assunto||'')+'&body='+encodeURIComponent(corpo),'_blank');
+    m6.textContent='Rascunho aberto no Gmail para '+c.nome+'. Confira e toque em Enviar lá.';await carregaEnvios()};
+  m6.append(b)}
 document.querySelectorAll('.barra button[data-et]').forEach(b=>b.onclick=()=>{
   const et=+b.dataset.et,m=modelos.find(x=>x.etapa===et)||{};
   $('modTit').textContent='Etapa '+et;$('modAssunto').value=m.assunto||'';$('modCorpo').value=m.corpo||'';$('modImagem').value=m.imagem_url||'';$('modLink').value=m.link_destino||'';
