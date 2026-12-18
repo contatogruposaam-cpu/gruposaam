@@ -34,6 +34,8 @@ alter table public.saam_usuarios add column if not exists matricula text;
 alter table public.saam_usuarios add column if not exists visto_em  timestamptz;
 -- categorias que a pessoa pode acessar (o master marca na área Admin)
 alter table public.saam_usuarios add column if not exists categorias text[];
+-- quando a pessoa entrou pela última vez (não se apaga ao sair, diferente de visto_em)
+alter table public.saam_usuarios add column if not exists ultimo_acesso timestamptz;
 
 alter table public.saam_usuarios   enable row level security;
 alter table public.saam_sessoes    enable row level security;
@@ -123,7 +125,7 @@ begin
   delete from saam_tentativas where email = e;
   t := encode(gen_random_bytes(24), 'hex');
   insert into saam_sessoes(token, email, tipo) values (t, e, 'normal');
-  update saam_usuarios set visto_em = now() where email = e;
+  update saam_usuarios set visto_em = now(), ultimo_acesso = now() where email = e;
   return jsonb_build_object('ok', true, 'token', t, 'email', u.email, 'nome', u.nome, 'papel', u.papel, 'cargo', u.cargo, 'matricula', u.matricula, 'categorias', saam_cats_de(u.papel, u.categorias), 'trocar', trocar);
 end
 $$;
@@ -179,7 +181,7 @@ begin
   end if;
   t := encode(gen_random_bytes(24), 'hex');
   insert into saam_sessoes(token, email, tipo) values (t, u.email, 'normal');
-  update saam_usuarios set visto_em = now() where email = u.email;
+  update saam_usuarios set visto_em = now(), ultimo_acesso = now() where email = u.email;
   return jsonb_build_object('ok', true, 'token', t, 'email', u.email, 'nome', u.nome, 'papel', u.papel, 'cargo', u.cargo, 'matricula', u.matricula, 'categorias', saam_cats_de(u.papel, u.categorias), 'trocar', false);
 end
 $$;
@@ -212,7 +214,8 @@ begin
   return jsonb_build_object('ok', true, 'usuarios', coalesce((
     select jsonb_agg(jsonb_build_object('email', x.email, 'nome', x.nome, 'papel', x.papel, 'cargo', x.cargo, 'matricula', x.matricula,
                        'categorias', saam_cats_de(x.papel, x.categorias),
-                       'online', (x.visto_em is not null and x.visto_em > now() - interval '90 seconds'))
+                       'online', (x.visto_em is not null and x.visto_em > now() - interval '90 seconds'),
+                       'ultimo_acesso', x.ultimo_acesso)
                      order by (x.papel = 'master') desc, x.criado_em)
     from saam_usuarios x
   ), '[]'::jsonb));
@@ -541,7 +544,7 @@ grant execute on function public.saam_clientes_importar(text, jsonb)            
 create or replace function public.saam_versao()
 returns int
 language sql immutable
-as $$ select 9 $$;
+as $$ select 10 $$;
 revoke all on function public.saam_versao() from public;
 grant execute on function public.saam_versao() to anon, authenticated;
 
