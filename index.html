@@ -105,6 +105,11 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
 }
 .progresso{font-size:.68rem;font-weight:600;color:var(--a);opacity:.8}
 .bs{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap}
+.abas{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.abas button{flex:1 1 130px;padding:10px 8px;font-size:.82rem;background:#fff;color:var(--a);border:1.5px solid var(--ouro);box-shadow:none}
+.abas button .n{display:inline-block;margin-left:5px;background:#0e4a7b1a;border-radius:10px;padding:0 7px;font-size:.72rem;font-weight:700}
+.abas button.ativa{background:linear-gradient(135deg,var(--a2),var(--a));color:#fff;box-shadow:0 12px 22px -12px #0e4a7bcc,inset 0 -3px 0 var(--ouro)}
+.abas button.ativa .n{background:#ffffff33;color:#fff}
 </style>
 </head>
 <body>
@@ -242,8 +247,14 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
   </form>
   <p class="msg" id="m6" role="status"></p>
   <h2 class="h2c">Clientes</h2>
+  <div class="abas" id="abasEnv">
+    <button type="button" data-aba="1">Etapa 1 <span class="n" id="nAba1">0</span></button>
+    <button type="button" data-aba="2">Etapa 2 <span class="n" id="nAba2">0</span></button>
+    <button type="button" data-aba="3">Etapa 3 <span class="n" id="nAba3">0</span></button>
+    <button type="button" data-aba="4">Finalizados <span class="n" id="nAba4">0</span></button>
+  </div>
   <p class="sub" id="envTotal"></p>
-  <div class="tabela"><table id="tabEnv"><thead><tr><th>Nome</th><th>E-mail</th><th>Etapa 1</th><th>Etapa 2</th><th>Etapa 3</th></tr></thead><tbody></tbody></table></div>
+  <div class="tabela"><table id="tabEnv"><thead><tr><th>Nome</th><th>E-mail</th><th id="thEtapa">Etapa 1</th></tr></thead><tbody></tbody></table></div>
   <button type="button" class="full sec" id="enviosVoltar">Voltar</button>
   <p class="ver"></p>
 </main>
@@ -261,7 +272,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='18/12/2026 · versão 16 (correção: último acesso em Admin)',BANCO_MIN=10;
+const VERSAO='18/12/2026 · versão 17 (abas de etapas em Envios)',BANCO_MIN=10;
 const CFG=window.SAAM_CFG||{};
 const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
@@ -325,7 +336,7 @@ async function lista(quieto){
       mk('Senha padrão',async()=>{const x=await chama('saam_senha_padrao',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}$('m4').textContent='A senha de '+u.nome+' voltou para 123456.'},1),
       mk('Remover',async()=>{const x=await chama('saam_remover',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}if(ed===u.email)limpaEd('');await lista()},1));
     return li}))}
-function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'&&!podeCat('educacoin')){semAcesso();return}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';carregaEnvios()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');$('orbita').classList.remove('open');
+function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'&&!podeCat('educacoin')){semAcesso();return}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;carregaEnvios()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');$('orbita').classList.remove('open');
   if(id==='login'){$('user').value=get('lembrado')||'';$('lembrar').checked=!!get('lembrado');$('usarbio').checked=get('querBio')??true;$('pass').value='';const temBio=!!get('bio')?.token;$('m1').textContent=configurado?'':ERROS.config;$('fLogin').hidden=temBio;$('bioEntrar').hidden=$('usarSenha').hidden=!temBio;if(temBio)$('bioEntrar').click()}}
 $('fLogin').onsubmit=async e=>{e.preventDefault();const bt=$('fLogin').querySelector('button.full');bt.disabled=true;$('m1').textContent='Entrando…';
   const r=await chama('saam_login',{p_email:$('user').value,p_senha:$('pass').value});bt.disabled=false;
@@ -393,28 +404,37 @@ async function carregaEnvios(){
     if(!re.ok){if(!expirou(re))$('m6').textContent=msgErro(re);return}
     modelos=rm.modelos;envios=re.clientes;renderEnvios()
   }finally{carregandoEnvios=false}}
+let abaEnv=1;
+const etapaDe=c=>{const etapas=c.etapas||{};return[1,2,3].find(e=>!etapas[e]?.confirmado_em)||4};
 function renderEnvios(){
-  $('envTotal').textContent=envios.length?envios.length+(envios.length===1?' cliente':' clientes'):'Nenhum cliente cadastrado ainda. Cadastre em Clientes.';
+  const buckets={1:0,2:0,3:0,4:0};envios.forEach(c=>buckets[etapaDe(c)]++);
+  [1,2,3,4].forEach(a=>$('nAba'+a).textContent=buckets[a]);
+  document.querySelectorAll('#abasEnv button').forEach(b=>b.classList.toggle('ativa',+b.dataset.aba===abaEnv));
+  $('thEtapa').textContent=abaEnv<4?'Etapa '+abaEnv:'Concluído em';
+  const lista=envios.filter(c=>etapaDe(c)===abaEnv);
+  $('envTotal').textContent=!envios.length?'Nenhum cliente cadastrado ainda. Cadastre em Clientes.':(lista.length?lista.length+(lista.length===1?' cliente nesta aba':' clientes nesta aba'):'Nenhum cliente nesta etapa no momento.');
   const tb=$('tabEnv').tBodies[0];tb.replaceChildren();
-  envios.forEach(c=>{const tr=tb.insertRow();
+  lista.forEach(c=>{const tr=tb.insertRow();
     const tdN=tr.insertCell();tdN.textContent=c.nome;
-    const etapas=c.etapas||{},prox=[1,2,3].find(e=>!etapas[e]?.confirmado_em);
-    const prg=document.createElement('span');prg.className='progresso';prg.textContent=prox?'Próxima: Etapa '+prox:'✓ Concluído';tdN.append(document.createElement('br'),prg);
     const tdE=tr.insertCell();tdE.textContent=c.email||'(sem e-mail)';
-    [1,2,3].forEach(et=>{const td=tr.insertCell();td.className='etc';td.dataset.et='Etapa '+et;
-      const info=etapas[et]||{},s=document.createElement('span'),w=document.createElement('div'),bs=document.createElement('div');bs.className='bs';
-      const bEnv=document.createElement('button');bEnv.type='button';bEnv.className='sec';
-      if(info.confirmado_em){s.className='statusenv ok';s.textContent=(info.clicado_em?'Clicou':'Confirmado')+' em '+fmtData(info.confirmado_em);bEnv.textContent='Reenviar';
-        const bConf=document.createElement('button');bConf.type='button';bConf.className='sec confok';bConf.textContent='Confirmado';bConf.disabled=true;bs.append(bConf)}
-      else if(info.enviado_em){s.className='statusenv enviado';s.textContent='Enviado '+fmtData(info.enviado_em);bEnv.textContent='Reenviar';
-        const bConf=document.createElement('button');bConf.type='button';bConf.className='sec';bConf.textContent='Confirmar';
-        bConf.onclick=()=>confirmarEtapa(c,et,bConf);bs.append(bConf)}
-      else{s.className='statusenv nao';s.textContent='Não enviado';bEnv.textContent='Enviar'}
-      const mod=modelos.find(m=>m.etapa===et),semMod=!mod||!mod.assunto||!c.email;
-      bEnv.disabled=semMod;if(!c.email)bEnv.title='Esse cliente não tem e-mail cadastrado';else if(!mod?.assunto)bEnv.title='Preencha o modelo dessa etapa antes de enviar';
-      bEnv.onclick=()=>enviarPara(c,et,bEnv);bs.append(bEnv);
-      w.append(s,bs);td.append(w)});
-  })}
+    const etapas=c.etapas||{},td=tr.insertCell();td.className='etc';
+    if(abaEnv===4){td.dataset.et='Concluído em';
+      [1,2,3].forEach(et=>{const info=etapas[et]||{},s=document.createElement('span');s.className='statusenv ok';s.style.display='block';s.textContent='Etapa '+et+': '+(info.confirmado_em?fmtData(info.confirmado_em):'—');td.append(s)});
+      return}
+    const et=abaEnv;td.dataset.et='Etapa '+et;
+    const info=etapas[et]||{},s=document.createElement('span'),w=document.createElement('div'),bs=document.createElement('div');bs.className='bs';
+    const bEnv=document.createElement('button');bEnv.type='button';bEnv.className='sec';
+    if(info.confirmado_em){s.className='statusenv ok';s.textContent=(info.clicado_em?'Clicou':'Confirmado')+' em '+fmtData(info.confirmado_em);bEnv.textContent='Reenviar';
+      const bConf=document.createElement('button');bConf.type='button';bConf.className='sec confok';bConf.textContent='Confirmado';bConf.disabled=true;bs.append(bConf)}
+    else if(info.enviado_em){s.className='statusenv enviado';s.textContent='Enviado '+fmtData(info.enviado_em);bEnv.textContent='Reenviar';
+      const bConf=document.createElement('button');bConf.type='button';bConf.className='sec';bConf.textContent='Confirmar';
+      bConf.onclick=()=>confirmarEtapa(c,et,bConf);bs.append(bConf)}
+    else{s.className='statusenv nao';s.textContent='Não enviado';bEnv.textContent='Enviar'}
+    const mod=modelos.find(m=>m.etapa===et),semMod=!mod||!mod.assunto||!c.email;
+    bEnv.disabled=semMod;if(!c.email)bEnv.title='Esse cliente não tem e-mail cadastrado';else if(!mod?.assunto)bEnv.title='Preencha o modelo dessa etapa antes de enviar';
+    bEnv.onclick=()=>enviarPara(c,et,bEnv);bs.append(bEnv);
+    w.append(s,bs);td.append(w)})}
+document.querySelectorAll('#abasEnv button').forEach(b=>b.onclick=()=>{abaEnv=+b.dataset.aba;renderEnvios()});
 async function enviarPara(c,et,bt){
   const mod=modelos.find(m=>m.etapa===et)||{};
   if(bt){bt.disabled=true;bt.dataset.txt=bt.textContent;bt.textContent='Enviando…'}
