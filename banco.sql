@@ -544,7 +544,7 @@ grant execute on function public.saam_clientes_importar(text, jsonb)            
 create or replace function public.saam_versao()
 returns int
 language sql immutable
-as $$ select 11 $$;
+as $$ select 12 $$;
 revoke all on function public.saam_versao() from public;
 grant execute on function public.saam_versao() to anon, authenticated;
 
@@ -732,6 +732,7 @@ declare
   v_novos int;
   v_finalizados int;
   v_taxa numeric;
+  v_cadastros int;
 begin
   u := saam_quem(p_token);
   er := saam_checa(u, 'relatorios');
@@ -772,9 +773,13 @@ begin
 
   v_taxa := case when v_novos > 0 then round(v_finalizados::numeric / v_novos * 100, 1) else 0 end;
 
+  select count(*) into v_cadastros
+  from saam_clientes
+  where criado_em >= v_desde;
+
   return jsonb_build_object('ok', true, 'periodo', p_periodo, 'desde', v_desde,
     'etapas', coalesce(v_etapas, '[]'::jsonb), 'novos', v_novos,
-    'finalizados', v_finalizados, 'taxa', v_taxa);
+    'finalizados', v_finalizados, 'taxa', v_taxa, 'cadastros', v_cadastros);
 end
 $$;
 

@@ -294,7 +294,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='18/12/2026 · versão 1.9.2',BANCO_MIN=11;
+const VERSAO='18/12/2026 · versão 1.9.3',BANCO_MIN=12;
 const CFG=window.SAAM_CFG||{};
 const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
@@ -517,6 +517,7 @@ function renderRelatorio(r){
     const c3=tr.insertCell();c3.textContent=e.clicados;c3.dataset.lbl='Clicados'});
   const mk=(n,lab)=>{const d=document.createElement('div');d.className='stat';const b=document.createElement('b');b.textContent=n;const s=document.createElement('span');s.textContent=lab;d.append(b,s);return d};
   $('relResumo').replaceChildren(
+    mk(r.cadastros??0,'Novos cadastros (Clientes) '+PERIODOS[r.periodo]),
     mk(r.novos??0,'Novos disparos (Etapa 1) '+PERIODOS[r.periodo]),
     mk(r.finalizados??0,'Convertidos/Finalizados '+PERIODOS[r.periodo]),
     mk((r.taxa??0)+'%','Taxa de conversão'))}
