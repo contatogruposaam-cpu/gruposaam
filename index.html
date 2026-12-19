@@ -77,6 +77,7 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
 .tabela td:first-child{font-weight:700}
 .tabela td.ac{text-align:left;padding-top:8px}
 .tabela td.ac button{margin:0 8px 0 0}
+#tabRel td[data-lbl]::before{content:attr(data-lbl)': ';font-weight:600;opacity:.7}
 }
 .barra{display:flex;gap:8px;flex-wrap:wrap}
 .barra button{flex:1 1 150px;padding:12px 10px;font-size:.88rem}
@@ -110,6 +111,10 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
 .abas button .n{display:inline-block;margin-left:5px;background:#0e4a7b1a;border-radius:10px;padding:0 7px;font-size:.72rem;font-weight:700}
 .abas button.ativa{background:linear-gradient(135deg,var(--a2),var(--a));color:#fff;box-shadow:0 12px 22px -12px #0e4a7bcc,inset 0 -3px 0 var(--ouro)}
 .abas button.ativa .n{background:#ffffff33;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:14px 0}
+.stat{background:#f4f7fb;border:1px solid var(--linha);border-radius:14px;padding:14px 10px;text-align:center}
+.stat b{display:block;font-size:1.6rem;color:var(--a);font-weight:800}
+.stat span{display:block;font-size:.72rem;opacity:.75;margin-top:2px}
 </style>
 </head>
 <body>
@@ -259,6 +264,23 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
   <p class="ver"></p>
 </main>
 
+<main class="box wide" id="relatorios" hidden>
+  <img class="lg mini" alt="Grupo SAAM">
+  <h1>Relatórios de Envios</h1>
+  <p class="sub">Desempenho das etapas de e-mail da categoria Envios.</p>
+  <div class="abas" id="abasRel">
+    <button type="button" data-per="hoje">Hoje</button>
+    <button type="button" data-per="semana">Esta semana</button>
+    <button type="button" data-per="mes">Este mês</button>
+  </div>
+  <p class="msg" id="m7" role="status"></p>
+  <div class="stats" id="relResumo"></div>
+  <h2 class="h2c">Por etapa</h2>
+  <div class="tabela"><table id="tabRel"><thead><tr><th>Etapa</th><th>Enviados</th><th>Confirmados</th><th>Clicados</th></tr></thead><tbody></tbody></table></div>
+  <button type="button" class="full sec" id="relVoltar">Voltar</button>
+  <p class="ver"></p>
+</main>
+
 <main id="redir" hidden>
   <p id="redirMsg">Redirecionando…</p>
 </main>
@@ -272,7 +294,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='18/12/2026 · versão 1.9.3',BANCO_MIN=12;
+const VERSAO='18/12/2026 · versão 1.9.2',BANCO_MIN=11;
 const CFG=window.SAAM_CFG||{};
 const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
@@ -336,7 +358,7 @@ async function lista(quieto){
       mk('Senha padrão',async()=>{const x=await chama('saam_senha_padrao',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}$('m4').textContent='A senha de '+u.nome+' voltou para 123456.'},1),
       mk('Remover',async()=>{const x=await chama('saam_remover',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}if(ed===u.email)limpaEd('');await lista()},1));
     return li}))}
-function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'&&!podeCat('educacoin')){semAcesso();return}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;carregaEnvios()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');$('orbita').classList.remove('open');
+function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'&&!podeCat('educacoin')){semAcesso();return}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;carregaEnvios()}if(id==='relatorios'){if(!podeCat('relatorios')){semAcesso();return}$('m7').textContent='';abaRel='hoje';carregaRelatorio()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios','relatorios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');$('orbita').classList.remove('open');
   if(id==='login'){$('user').value=get('lembrado')||'';$('lembrar').checked=!!get('lembrado');$('usarbio').checked=get('querBio')??true;$('pass').value='';const temBio=!!get('bio')?.token;$('m1').textContent=configurado?'':ERROS.config;$('fLogin').hidden=temBio;$('bioEntrar').hidden=$('usarSenha').hidden=!temBio;if(temBio)$('bioEntrar').click()}}
 $('fLogin').onsubmit=async e=>{e.preventDefault();const bt=$('fLogin').querySelector('button.full');bt.disabled=true;$('m1').textContent='Entrando…';
   const r=await chama('saam_login',{p_email:$('user').value,p_senha:$('pass').value});bt.disabled=false;
@@ -369,7 +391,7 @@ const NOMES=Object.fromEntries(CATEGORIAS),ICONES={financeiro:'💰',vendas:'�
 function abreCat(k){if(!podeCat(k)){semAcesso();return}catK=k;$('catIc').textContent=ICONES[k];$('catTit').textContent=NOMES[k];$('catTxt').textContent='Área de '+NOMES[k]+'. O conteúdo desta área será montado na próxima etapa.';tela('cat')}
 const semAcesso=()=>{$('perfil').textContent='Você não tem acesso a essa categoria.'};
 const podeCat=k=>ehAdmin()||(sess?.categorias||[]).includes(k);
-const CATS=[{ic:'🛠️',t:'Admin',adm:1,f:()=>tela('adm')},{k:'educacoin',img:1,t:'EducaCoin',cls:'coinbtn',f:()=>tela('coin')},{k:'financeiro',ic:'💰',t:'Finan&shy;ceiro',f:()=>abreCat('financeiro')},{k:'vendas',ic:'🛒',t:'Vendas',f:()=>abreCat('vendas')},{k:'clientes',ic:'👥',t:'Clientes',f:()=>tela('clientes')},{k:'envios',ic:'✉️',t:'Envios',f:()=>tela('envios')},{k:'relatorios',ic:'📊',t:'Relató&shy;rios',f:()=>abreCat('relatorios')}];
+const CATS=[{ic:'🛠️',t:'Admin',adm:1,f:()=>tela('adm')},{k:'educacoin',img:1,t:'EducaCoin',cls:'coinbtn',f:()=>tela('coin')},{k:'financeiro',ic:'💰',t:'Finan&shy;ceiro',f:()=>abreCat('financeiro')},{k:'vendas',ic:'🛒',t:'Vendas',f:()=>abreCat('vendas')},{k:'clientes',ic:'👥',t:'Clientes',f:()=>tela('clientes')},{k:'envios',ic:'✉️',t:'Envios',f:()=>tela('envios')},{k:'relatorios',ic:'📊',t:'Relató&shy;rios',f:()=>tela('relatorios')}];
 function montaOrb(){orb.querySelectorAll('.item').forEach(b=>b.remove());const l=CATS.filter(c=>c.adm?ehAdmin():podeCat(c.k));
   l.forEach((c,i)=>{const a=-Math.PI/2+i*2*Math.PI/l.length,b=document.createElement('button');b.type='button';b.className='item '+(c.cls||(c.f?'':'vazio'));
     if(c.img){b.setAttribute('aria-label',c.t);b.style.backgroundImage='url('+COIN+')';b.style.backgroundSize='cover';b.style.backgroundPosition='center'}else b.innerHTML='<span class="ic" aria-hidden="true">'+c.ic+'</span><span>'+c.t+'</span>';
@@ -474,6 +496,33 @@ async function confirmarEtapa(c,et,bt){
   if(!r.ok){if(!expirou(r))$('m6').textContent=msgErro(r);return}
   $('m6').textContent='Etapa '+et+' de '+c.nome+' confirmada.';await carregaEnvios()}
 setInterval(()=>{if(sess&&!$('envios').hidden&&!document.hidden)carregaEnvios()},20000);
+/* ---------- RELATÓRIOS ---------- */
+let abaRel='hoje',carregandoRel=false;
+const PERIODOS={hoje:'hoje',semana:'esta semana',mes:'este mês'};
+async function carregaRelatorio(){
+  if(carregandoRel)return;carregandoRel=true;
+  document.querySelectorAll('#abasRel button').forEach(b=>b.classList.toggle('ativa',b.dataset.per===abaRel));
+  $('m7').textContent='Carregando…';
+  try{
+    const r=await chama('saam_relatorio_envios',{p_token:sess.token,p_periodo:abaRel});
+    if(!r.ok){if(!expirou(r))$('m7').textContent=msgErro(r);return}
+    $('m7').textContent='';renderRelatorio(r)
+  }finally{carregandoRel=false}}
+function renderRelatorio(r){
+  const tb=$('tabRel').tBodies[0];tb.replaceChildren();
+  (r.etapas||[]).forEach(e=>{const tr=tb.insertRow();
+    tr.insertCell().textContent='Etapa '+e.etapa;
+    const c1=tr.insertCell();c1.textContent=e.enviados;c1.dataset.lbl='Enviados';
+    const c2=tr.insertCell();c2.textContent=e.confirmados;c2.dataset.lbl='Confirmados';
+    const c3=tr.insertCell();c3.textContent=e.clicados;c3.dataset.lbl='Clicados'});
+  const mk=(n,lab)=>{const d=document.createElement('div');d.className='stat';const b=document.createElement('b');b.textContent=n;const s=document.createElement('span');s.textContent=lab;d.append(b,s);return d};
+  $('relResumo').replaceChildren(
+    mk(r.novos??0,'Novos disparos (Etapa 1) '+PERIODOS[r.periodo]),
+    mk(r.finalizados??0,'Convertidos/Finalizados '+PERIODOS[r.periodo]),
+    mk((r.taxa??0)+'%','Taxa de conversão'))}
+document.querySelectorAll('#abasRel button').forEach(b=>b.onclick=()=>{abaRel=b.dataset.per;carregaRelatorio()});
+$('relVoltar').onclick=()=>tela('painel');
+setInterval(()=>{if(sess&&!$('relatorios').hidden&&!document.hidden)carregaRelatorio()},30000);
 /* ---------- CLIENTES ---------- */
 let clientes=[],edCli=null,mostra=100,pend=[],stats={inv:0,dup:0};
 const reEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -614,7 +663,7 @@ $('arq').onchange=async()=>{const f=$('arq').files[0];$('arq').value='';if(!f)re
 $('modelo').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffNome;E-mail;Telefone\r\nMaria Silva;maria@exemplo.com;(11) 99999-0000\r\n'],{type:'text/csv;charset=utf-8'}));a.download='modelo-clientes.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 $('sair').onclick=()=>{const t=sess?.token;sess=null;tela('login');if(t)chama('saam_sair',{p_token:t})};
 $('usarSenha').onclick=()=>{$('fLogin').hidden=false;$('bioEntrar').hidden=$('usarSenha').hidden=true;$('m1').textContent=''};
-const batida=()=>{if(sess&&!document.hidden)chama('saam_presenca',{p_token:sess.token}).then(r=>{if(!r.ok){if(r.erro==='sessao')expirou(r);return}if(r.categorias&&JSON.stringify(r.categorias)!==JSON.stringify(sess.categorias)){sess.categorias=r.categorias;if(!$('painel').hidden)montaOrb();if(!$('coin').hidden&&!podeCat('educacoin'))tela('painel');if(!$('clientes').hidden&&!podeCat('clientes'))tela('painel');if(!$('cat').hidden&&!podeCat(catK))tela('painel');if(!$('envios').hidden&&!podeCat('envios'))tela('painel')}})};
+const batida=()=>{if(sess&&!document.hidden)chama('saam_presenca',{p_token:sess.token}).then(r=>{if(!r.ok){if(r.erro==='sessao')expirou(r);return}if(r.categorias&&JSON.stringify(r.categorias)!==JSON.stringify(sess.categorias)){sess.categorias=r.categorias;if(!$('painel').hidden)montaOrb();if(!$('coin').hidden&&!podeCat('educacoin'))tela('painel');if(!$('clientes').hidden&&!podeCat('clientes'))tela('painel');if(!$('cat').hidden&&!podeCat(catK))tela('painel');if(!$('envios').hidden&&!podeCat('envios'))tela('painel');if(!$('relatorios').hidden&&!podeCat('relatorios'))tela('painel')}})};
 setInterval(batida,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)batida()});
 setInterval(()=>{if(sess&&!$('adm').hidden&&!document.hidden&&![...$('lista').querySelectorAll('button')].some(b=>b.textContent==='Confirmar'))lista(true)},30000);
 document.querySelectorAll('.ver').forEach(p=>p.textContent='Site: '+VERSAO);

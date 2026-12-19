@@ -544,7 +544,7 @@ grant execute on function public.saam_clientes_importar(text, jsonb)            
 create or replace function public.saam_versao()
 returns int
 language sql immutable
-as $$ select 12 $$;
+as $$ select 11 $$;
 revoke all on function public.saam_versao() from public;
 grant execute on function public.saam_versao() to anon, authenticated;
 
@@ -716,6 +716,70 @@ $$;
 
 revoke all on function public.saam_envio_confirmar(text, bigint, int) from public;
 grant execute on function public.saam_envio_confirmar(text, bigint, int) to anon, authenticated;
+
+-- =====================================================================
+-- RELATÓRIOS (categoria Relatórios) - resumo das etapas de Envios
+-- =====================================================================
+create or replace function public.saam_relatorio_envios(p_token text, p_periodo text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  u saam_usuarios; er text;
+  v_desde timestamptz;
+  v_etapas jsonb;
+  v_novos int;
+  v_finalizados int;
+  v_taxa numeric;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'relatorios');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+
+  if p_periodo = 'hoje' then
+    v_desde := date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo';
+  elsif p_periodo = 'semana' then
+    v_desde := date_trunc('week', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo';
+  elsif p_periodo = 'mes' then
+    v_desde := date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo';
+  else
+    return jsonb_build_object('ok', false, 'erro', 'invalido');
+  end if;
+
+  select jsonb_agg(jsonb_build_object(
+      'etapa', s.etapa,
+      'enviados', coalesce(x.enviados, 0),
+      'confirmados', coalesce(x.confirmados, 0),
+      'clicados', coalesce(x.clicados, 0)
+    ) order by s.etapa)
+  into v_etapas
+  from generate_series(1,3) as s(etapa)
+  left join (
+    select etapa,
+      count(*) filter (where enviado_em >= v_desde) as enviados,
+      count(*) filter (where confirmado_em >= v_desde) as confirmados,
+      count(*) filter (where clicado_em >= v_desde) as clicados
+    from saam_envios
+    group by etapa
+  ) x on x.etapa = s.etapa;
+
+  select coalesce((v_etapas->0->>'enviados')::int, 0) into v_novos;
+
+  select count(*) into v_finalizados
+  from saam_envios
+  where etapa = 3 and confirmado_em >= v_desde;
+
+  v_taxa := case when v_novos > 0 then round(v_finalizados::numeric / v_novos * 100, 1) else 0 end;
+
+  return jsonb_build_object('ok', true, 'periodo', p_periodo, 'desde', v_desde,
+    'etapas', coalesce(v_etapas, '[]'::jsonb), 'novos', v_novos,
+    'finalizados', v_finalizados, 'taxa', v_taxa);
+end
+$$;
+
+revoke all on function public.saam_relatorio_envios(text, text) from public;
+grant execute on function public.saam_relatorio_envios(text, text) to anon, authenticated;
 
 -- ---------- avisa a API do Supabase que as funções novas existem ----------
 notify pgrst, 'reload schema';
