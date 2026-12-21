@@ -544,7 +544,7 @@ grant execute on function public.saam_clientes_importar(text, jsonb)            
 create or replace function public.saam_versao()
 returns int
 language sql immutable
-as $$ select 15 $$;
+as $$ select 16 $$;
 revoke all on function public.saam_versao() from public;
 grant execute on function public.saam_versao() to anon, authenticated;
 
@@ -902,7 +902,7 @@ begin
 
   select count(*) into v_finalizados
   from saam_envios
-  where etapa = 3 and confirmado_em >= v_desde;
+  where etapa = 1 and confirmado_em >= v_desde;
 
   v_taxa := case when v_novos > 0 then round(v_finalizados::numeric / v_novos * 100, 1) else 0 end;
 
