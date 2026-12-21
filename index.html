@@ -8,6 +8,7 @@
 <style>
 :root{color-scheme:light;--a:#0e4a7b;--a2:#1f6fb0;--ouro:#c49a3a;--bg:#ffffff;--card:#fff;--tx:#12304a;--linha:#9fb2c855;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 body.coin{--a:#5b2a9d;--a2:#8b4fd6;--bg:#f5f0fc;--tx:#2c124f;--linha:#8b4fd655}
+body.wpp{--a:#1a9950;--a2:#25D366;--ouro:#25D366;--bg:#eefcf3;--tx:#0c3d22;--linha:#25d36655}
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{margin:0;min-height:100vh;font-family:Montserrat,system-ui,sans-serif;color:var(--tx);background:radial-gradient(75% 42% at 50% -6%,#f1dca088,#fff0 72%),var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;transition:background-color .4s}
@@ -302,7 +303,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='21/12/2026 · versão 1.9.15',BANCO_MIN=15;
+const VERSAO='21/12/2026 · versão 1.9.16',BANCO_MIN=15;
 const CFG=window.SAAM_CFG||{};
 const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
@@ -366,7 +367,7 @@ async function lista(quieto){
       mk('Senha padrão',async()=>{const x=await chama('saam_senha_padrao',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}$('m4').textContent='A senha de '+u.nome+' voltou para 123456.'},1),
       mk('Remover',async()=>{const x=await chama('saam_remover',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}if(ed===u.email)limpaEd('');await lista()},1));
     return li}))}
-function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'){if(!podeCat('educacoin')){semAcesso();return}carregaEducaCoin()}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}mostra=10;carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;verMaisEnv[1]=verMaisEnv[2]=verMaisEnv[3]=verMaisEnv[4]=QTD_PAG;carregaEnvios()}if(id==='relatorios'){if(!podeCat('relatorios')){semAcesso();return}$('m7').textContent='';abaRel='hoje';carregaRelatorio()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios','relatorios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');$('orbita').classList.remove('open');
+function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'){if(!podeCat('educacoin')){semAcesso();return}carregaEducaCoin()}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}mostra=10;carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;verMaisEnv[1]=verMaisEnv[2]=verMaisEnv[3]=verMaisEnv[4]=QTD_PAG;carregaEnvios()}if(id==='relatorios'){if(!podeCat('relatorios')){semAcesso();return}$('m7').textContent='';abaRel='hoje';carregaRelatorio()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios','relatorios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');document.body.classList.toggle('wpp',id==='cat'&&catK==='whatsapp');$('orbita').classList.remove('open');
   if(id==='login'){$('user').value=get('lembrado')||'';$('lembrar').checked=!!get('lembrado');$('usarbio').checked=get('querBio')??true;$('pass').value='';const temBio=!!get('bio')?.token;$('m1').textContent=configurado?'':ERROS.config;$('fLogin').hidden=temBio;$('bioEntrar').hidden=$('usarSenha').hidden=!temBio;if(temBio)$('bioEntrar').click()}}
 $('fLogin').onsubmit=async e=>{e.preventDefault();const bt=$('fLogin').querySelector('button.full');bt.disabled=true;$('m1').textContent='Entrando…';
   const r=await chama('saam_login',{p_email:$('user').value,p_senha:$('pass').value});bt.disabled=false;
