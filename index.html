@@ -83,6 +83,15 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
 .barra{display:flex;gap:8px;flex-wrap:wrap}
 .barra button{flex:1 1 150px;padding:12px 10px;font-size:.88rem}
 .h2c{font-size:1rem;margin:18px 0 6px}
+.wppitem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid var(--linha)}
+.wppitem:last-child{border-bottom:0}
+#wppLista{border:1px solid var(--linha);border-radius:14px;margin:10px 0}
+#wppLista:empty{display:none}
+.wppitem .wn{min-width:0;overflow-wrap:anywhere}
+.wppitem .wn b{display:block}
+.wppitem .wn span{display:block;font-size:.78rem;opacity:.7;margin-top:1px}
+.wppitem button{flex:none;padding:7px 12px;font-size:.78rem;border-radius:10px;box-shadow:none}
+.wppitem button.confok:disabled{opacity:1;cursor:default;background:#1fa856;border-color:#1fa856;color:#fff;font-weight:700}
 .aviso{margin:6px 0 14px;padding:10px 12px;border:1.5px solid var(--ouro);border-radius:14px;background:#fffaf0;font-size:.82rem;text-align:left}
 .ver{margin:12px 0 0;text-align:center;font-size:.68rem;opacity:.5}
 .catic{width:150px;height:150px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:4rem;line-height:1;background:#f4f7fb;border:4px solid var(--ouro);box-shadow:0 14px 30px -12px #0e4a7b66}
@@ -177,6 +186,18 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
   <p class="msg" id="m8" role="status"></p>
   <div class="stats" id="coinResumo"></div>
   <button class="full sec" id="voltar">Voltar ao painel</button>
+</main>
+
+<main class="box wide" id="whatsapp" hidden>
+  <img class="lg mini" alt="Grupo SAAM">
+  <div class="catic" id="wppIc" aria-hidden="true" style="width:84px;height:84px"></div>
+  <h1>WhatsApp</h1>
+  <p class="sub" id="wppTotal"></p>
+  <p class="msg" id="m9" role="status"></p>
+  <div id="wppLista"></div>
+  <button type="button" class="full sec" id="wppMais" style="margin-top:10px" hidden>Mostrar mais</button>
+  <button type="button" class="full sec" id="wppVoltar">Voltar ao painel</button>
+  <p class="ver"></p>
 </main>
 
 <main class="coinpage" id="cat" hidden>
@@ -303,7 +324,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='21/12/2026 · versão 1.9.17',BANCO_MIN=16;
+const VERSAO='23/12/2026 · versão 1.9.18',BANCO_MIN=17;
 const CFG=window.SAAM_CFG||{};
 const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
@@ -367,7 +388,7 @@ async function lista(quieto){
       mk('Senha padrão',async()=>{const x=await chama('saam_senha_padrao',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}$('m4').textContent='A senha de '+u.nome+' voltou para 123456.'},1),
       mk('Remover',async()=>{const x=await chama('saam_remover',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}if(ed===u.email)limpaEd('');await lista()},1));
     return li}))}
-function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'){if(!podeCat('educacoin')){semAcesso();return}carregaEducaCoin()}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}mostra=10;carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;verMaisEnv[1]=verMaisEnv[2]=verMaisEnv[3]=verMaisEnv[4]=QTD_PAG;carregaEnvios()}if(id==='relatorios'){if(!podeCat('relatorios')){semAcesso();return}$('m7').textContent='';abaRel='hoje';carregaRelatorio()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios','relatorios'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');document.body.classList.toggle('wpp',id==='cat'&&catK==='whatsapp');$('orbita').classList.remove('open');
+function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'){if(!podeCat('educacoin')){semAcesso();return}carregaEducaCoin()}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}mostra=10;carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;verMaisEnv[1]=verMaisEnv[2]=verMaisEnv[3]=verMaisEnv[4]=QTD_PAG;carregaEnvios()}if(id==='relatorios'){if(!podeCat('relatorios')){semAcesso();return}$('m7').textContent='';abaRel='hoje';carregaRelatorio()}if(id==='whatsapp'){if(!podeCat('whatsapp')){semAcesso();return}$('m9').textContent='';wppMostra=10;carregaWpp()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios','relatorios','whatsapp'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');document.body.classList.toggle('wpp',id==='whatsapp');$('orbita').classList.remove('open');
   if(id==='login'){$('user').value=get('lembrado')||'';$('lembrar').checked=!!get('lembrado');$('usarbio').checked=get('querBio')??true;$('pass').value='';const temBio=!!get('bio')?.token;$('m1').textContent=configurado?'':ERROS.config;$('fLogin').hidden=temBio;$('bioEntrar').hidden=$('usarSenha').hidden=!temBio;if(temBio)$('bioEntrar').click()}}
 $('fLogin').onsubmit=async e=>{e.preventDefault();const bt=$('fLogin').querySelector('button.full');bt.disabled=true;$('m1').textContent='Entrando…';
   const r=await chama('saam_login',{p_email:$('user').value,p_senha:$('pass').value});bt.disabled=false;
@@ -397,13 +418,11 @@ $('bioEntrar').onclick=async()=>{const b=get('bio');if(!b?.token)return;
   sess=r;$('m1').textContent='';tela('painel')};
 const CATEGORIAS=[['educacoin','EducaCoin'],['financeiro','Financeiro'],['vendas','Vendas'],['clientes','Clientes'],['envios','Envios'],['relatorios','Relatórios'],['whatsapp','WhatsApp']];
 const NOMES=Object.fromEntries(CATEGORIAS),ICONES={financeiro:'💰',vendas:'🛒',envios:'✉️',relatorios:'📊',whatsapp:'💬'};let catK=null;
-function abreCat(k){if(!podeCat(k)){semAcesso();return}catK=k;const ic=$('catIc');
-  if(k==='whatsapp'){ic.textContent='';ic.style.backgroundImage='url('+WPP+')';ic.style.backgroundSize='cover';ic.style.backgroundPosition='center'}
-  else{ic.style.backgroundImage='';ic.textContent=ICONES[k]}
-  $('catTit').textContent=NOMES[k];$('catTxt').textContent='Área de '+NOMES[k]+'. O conteúdo desta área será montado na próxima etapa.';tela('cat')}
+function abreCat(k){if(!podeCat(k)){semAcesso();return}catK=k;const ic=$('catIc');ic.textContent=ICONES[k];
+    $('catTit').textContent=NOMES[k];$('catTxt').textContent='Área de '+NOMES[k]+'. O conteúdo desta área será montado na próxima etapa.';tela('cat')}
 const semAcesso=()=>{$('perfil').textContent='Você não tem acesso a essa categoria.'};
 const podeCat=k=>ehAdmin()||(sess?.categorias||[]).includes(k);
-const CATS=[{ic:'🛠️',t:'Admin',adm:1,f:()=>tela('adm')},{k:'educacoin',img:1,t:'EducaCoin',cls:'coinbtn',f:()=>tela('coin')},{k:'financeiro',ic:'💰',t:'Finan&shy;ceiro',f:()=>abreCat('financeiro')},{k:'vendas',ic:'🛒',t:'Vendas',f:()=>abreCat('vendas')},{k:'clientes',ic:'👥',t:'Clientes',f:()=>tela('clientes')},{k:'envios',ic:'✉️',t:'Envios',f:()=>tela('envios')},{k:'relatorios',ic:'📊',t:'Relató&shy;rios',f:()=>tela('relatorios')},{k:'whatsapp',img:2,t:'WhatsApp',f:()=>abreCat('whatsapp')}];
+const CATS=[{ic:'🛠️',t:'Admin',adm:1,f:()=>tela('adm')},{k:'educacoin',img:1,t:'EducaCoin',cls:'coinbtn',f:()=>tela('coin')},{k:'financeiro',ic:'💰',t:'Finan&shy;ceiro',f:()=>abreCat('financeiro')},{k:'vendas',ic:'🛒',t:'Vendas',f:()=>abreCat('vendas')},{k:'clientes',ic:'👥',t:'Clientes',f:()=>tela('clientes')},{k:'envios',ic:'✉️',t:'Envios',f:()=>tela('envios')},{k:'relatorios',ic:'📊',t:'Relató&shy;rios',f:()=>tela('relatorios')},{k:'whatsapp',img:2,t:'WhatsApp',f:()=>tela('whatsapp')}];
 function montaOrb(){orb.querySelectorAll('.item').forEach(b=>b.remove());const l=CATS.filter(c=>c.adm?ehAdmin():podeCat(c.k));
   l.forEach((c,i)=>{const a=-Math.PI/2+i*2*Math.PI/l.length,b=document.createElement('button');b.type='button';b.className='item '+(c.cls||(c.f?'':'vazio'));
     if(c.img){b.setAttribute('aria-label',c.t);b.style.backgroundImage='url('+(c.img===2?WPP:COIN)+')';b.style.backgroundSize='cover';b.style.backgroundPosition='center'}else b.innerHTML='<span class="ic" aria-hidden="true">'+c.ic+'</span><span>'+c.t+'</span>';
@@ -609,6 +628,37 @@ function renderRelatorio(r){
 document.querySelectorAll('#abasRel button').forEach(b=>b.onclick=()=>{abaRel=b.dataset.per;carregaRelatorio()});
 $('relVoltar').onclick=()=>tela('painel');
 setInterval(()=>{if(sess&&!$('relatorios').hidden&&!document.hidden)carregaRelatorio()},30000);
+let wppClientes=[],wppMostra=10,carregandoWpp=false;
+{const w=$('wppIc');w.style.backgroundImage='url('+WPP+')';w.style.backgroundSize='cover';w.style.backgroundPosition='center'}
+async function carregaWpp(){
+  if(carregandoWpp)return;carregandoWpp=true;$('m9').textContent='Carregando…';
+  try{
+    const r=await chama('saam_wpp_clientes',{p_token:sess.token});
+    if(!r.ok){if(!expirou(r))$('m9').textContent=msgErro(r);return}
+    $('m9').textContent='';wppClientes=r.clientes;renderWpp()
+  }finally{carregandoWpp=false}}
+function renderWpp(){
+  const tot=wppClientes.length,conf=wppClientes.filter(c=>c.conferido_em).length;
+  $('wppTotal').textContent=tot?tot+(tot===1?' cliente com telefone':' clientes com telefone')+' · '+conf+(conf===1?' conferido':' conferidos'):'Nenhum cliente com telefone cadastrado.';
+  const box=$('wppLista');box.replaceChildren();
+  const vis=wppClientes.slice(0,wppMostra);
+  vis.forEach(c=>{
+    const row=document.createElement('div');row.className='wppitem';
+    const n=document.createElement('div');n.className='wn';
+    const b=document.createElement('b');b.textContent=c.nome;const t=document.createElement('span');t.textContent=c.telefone;n.append(b,t);
+    const bt=document.createElement('button');bt.type='button';
+    if(c.conferido_em){bt.className='sec confok';bt.textContent='✓ Conferido';bt.disabled=true}
+    else{bt.className='sec';bt.textContent='Conferir';bt.onclick=()=>conferirWpp(c,bt)}
+    row.append(n,bt);box.append(row)});
+  const resta=tot-vis.length,bm=$('wppMais');bm.hidden=resta<=0;
+  if(resta>0)bm.textContent='Mostrar mais ('+resta+' restante'+(resta===1?'':'s')+')'}
+async function conferirWpp(c,bt){
+  bt.disabled=true;
+  const r=await chama('saam_wpp_conferir',{p_token:sess.token,p_cliente_id:c.id});
+  if(!r.ok){bt.disabled=false;if(!expirou(r))$('m9').textContent=msgErro(r);return}
+  $('m9').textContent='';c.conferido_em=r.conferido_em||new Date().toISOString();renderWpp()}
+$('wppMais').onclick=()=>{wppMostra+=10;renderWpp()};
+$('wppVoltar').onclick=()=>tela('painel');
 /* ---------- CLIENTES ---------- */
 let clientes=[],edCli=null,mostra=10,pend=[],stats={inv:0,dup:0};
 const reEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -749,7 +799,7 @@ $('arq').onchange=async()=>{const f=$('arq').files[0];$('arq').value='';if(!f)re
 $('modelo').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeffNome;E-mail;Telefone\r\nMaria Silva;maria@exemplo.com;(11) 99999-0000\r\n'],{type:'text/csv;charset=utf-8'}));a.download='modelo-clientes.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 $('sair').onclick=()=>{const t=sess?.token;sess=null;tela('login');if(t)chama('saam_sair',{p_token:t})};
 $('usarSenha').onclick=()=>{$('fLogin').hidden=false;$('bioEntrar').hidden=$('usarSenha').hidden=true;$('m1').textContent=''};
-const batida=()=>{if(sess&&!document.hidden)chama('saam_presenca',{p_token:sess.token}).then(r=>{if(!r.ok){if(r.erro==='sessao')expirou(r);return}if(r.categorias&&JSON.stringify(r.categorias)!==JSON.stringify(sess.categorias)){sess.categorias=r.categorias;if(!$('painel').hidden)montaOrb();if(!$('coin').hidden&&!podeCat('educacoin'))tela('painel');if(!$('clientes').hidden&&!podeCat('clientes'))tela('painel');if(!$('cat').hidden&&!podeCat(catK))tela('painel');if(!$('envios').hidden&&!podeCat('envios'))tela('painel');if(!$('relatorios').hidden&&!podeCat('relatorios'))tela('painel')}})};
+const batida=()=>{if(sess&&!document.hidden)chama('saam_presenca',{p_token:sess.token}).then(r=>{if(!r.ok){if(r.erro==='sessao')expirou(r);return}if(r.categorias&&JSON.stringify(r.categorias)!==JSON.stringify(sess.categorias)){sess.categorias=r.categorias;if(!$('painel').hidden)montaOrb();if(!$('coin').hidden&&!podeCat('educacoin'))tela('painel');if(!$('clientes').hidden&&!podeCat('clientes'))tela('painel');if(!$('cat').hidden&&!podeCat(catK))tela('painel');if(!$('envios').hidden&&!podeCat('envios'))tela('painel');if(!$('relatorios').hidden&&!podeCat('relatorios'))tela('painel');if(!$('whatsapp').hidden&&!podeCat('whatsapp'))tela('painel')}})};
 setInterval(batida,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)batida()});
 setInterval(()=>{if(sess&&!$('adm').hidden&&!document.hidden&&![...$('lista').querySelectorAll('button')].some(b=>b.textContent==='Confirmar'))lista(true)},30000);
 document.querySelectorAll('.ver').forEach(p=>p.textContent='Site: '+VERSAO);

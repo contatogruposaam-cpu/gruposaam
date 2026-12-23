@@ -540,11 +540,65 @@ grant execute on function public.saam_cliente_salvar(text, bigint, text, text, t
 grant execute on function public.saam_cliente_remover(text, bigint)                   to anon, authenticated;
 grant execute on function public.saam_clientes_importar(text, jsonb)                  to anon, authenticated;
 
+-- =====================================================================
+-- WHATSAPP (categoria WhatsApp) - clientes com telefone + marcação "conferido"
+-- =====================================================================
+create table if not exists public.saam_wpp_conferidos (
+  cliente_id   bigint primary key references public.saam_clientes(id) on delete cascade,
+  conferido_em timestamptz not null default now(),
+  conferido_por text
+);
+alter table public.saam_wpp_conferidos enable row level security;
+revoke all on public.saam_wpp_conferidos from anon, authenticated;
+
+create or replace function public.saam_wpp_clientes(p_token text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; er text;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'whatsapp');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  return jsonb_build_object('ok', true, 'clientes', coalesce((
+    select jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'telefone', c.telefone, 'conferido_em', w.conferido_em)
+                     order by lower(c.nome), c.id)
+    from saam_clientes c
+    left join saam_wpp_conferidos w on w.cliente_id = c.id
+    where nullif(trim(coalesce(c.telefone, '')), '') is not null), '[]'::jsonb));
+end
+$$;
+revoke all on function public.saam_wpp_clientes(text) from public;
+grant execute on function public.saam_wpp_clientes(text) to anon, authenticated;
+
+create or replace function public.saam_wpp_conferir(p_token text, p_cliente_id bigint)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare u saam_usuarios; er text; v_em timestamptz;
+begin
+  u := saam_quem(p_token);
+  er := saam_checa(u, 'whatsapp');
+  if er is not null then return jsonb_build_object('ok', false, 'erro', er); end if;
+  if not exists (select 1 from saam_clientes where id = p_cliente_id) then
+    return jsonb_build_object('ok', false, 'erro', 'nao_encontrado');
+  end if;
+  insert into saam_wpp_conferidos(cliente_id, conferido_por) values (p_cliente_id, u.email)
+  on conflict (cliente_id) do update set conferido_em = saam_wpp_conferidos.conferido_em
+  returning conferido_em into v_em;
+  return jsonb_build_object('ok', true, 'conferido_em', v_em);
+end
+$$;
+revoke all on function public.saam_wpp_conferir(text, bigint) from public;
+grant execute on function public.saam_wpp_conferir(text, bigint) to anon, authenticated;
+
 -- ---------- versão do banco (o site confere e avisa se estiver desatualizado) ----------
 create or replace function public.saam_versao()
 returns int
 language sql immutable
-as $$ select 16 $$;
+as $$ select 17 $$;
 revoke all on function public.saam_versao() from public;
 grant execute on function public.saam_versao() to anon, authenticated;
 
