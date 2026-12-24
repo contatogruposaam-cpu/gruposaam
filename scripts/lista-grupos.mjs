@@ -1,7 +1,8 @@
 // Lista os grupos da conta Z-API (nome e código) para você copiar o código do grupo certo.
 const {WPP_URL, WPP_CLIENT_TOKEN} = process.env;
 if (!WPP_URL) { console.log('Crie primeiro o segredo WPP_URL.'); process.exit(1); }
-const base = WPP_URL.trim().replace(/\/+$/, '');
+const _u = WPP_URL.trim().replace(/\/+$/, ''), _m = _u.match(/^(https?:\/\/[^/]+\/instances\/[^/]+\/token\/[^/?#]+)/);
+const base = _m ? _m[1] : _u; // ignora qualquer coisa colada depois do token (ex.: /send-text)
 console.log('Formato do WPP_URL:', base.replace(/\/instances\/[^/]+\/token\/[^/]+/, '/instances/<id>/token/<token>'));
 const h = WPP_CLIENT_TOKEN ? {'Client-Token': WPP_CLIENT_TOKEN.trim()} : {};
 const get = async (caminho) => {

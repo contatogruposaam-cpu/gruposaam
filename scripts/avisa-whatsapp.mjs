@@ -27,7 +27,8 @@ const {WPP_PROVEDOR = 'zapi', WPP_URL, WPP_TOKEN, WPP_GRUPO, WPP_CLIENT_TOKEN, W
 if (!WPP_URL || !WPP_GRUPO) { console.log('Segredos do WhatsApp ainda não configurados. Nada enviado.'); process.exit(0); }
 
 let url, headers = {'Content-Type': 'application/json'}, corpo;
-const base = WPP_URL.replace(/\/+$/, '');
+const _u = WPP_URL.trim().replace(/\/+$/, ''), _m = _u.match(/^(https?:\/\/[^/]+\/instances\/[^/]+\/token\/[^/?#]+)/);
+const base = _m ? _m[1] : _u; // ignora qualquer coisa colada depois do token (ex.: /send-text)
 if (WPP_PROVEDOR === 'evolution') {
   url = base + '/message/sendText/' + encodeURIComponent(WPP_INSTANCIA || '');
   headers.apikey = WPP_TOKEN || '';
