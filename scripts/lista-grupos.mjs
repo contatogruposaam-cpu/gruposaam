@@ -1,13 +1,20 @@
 // Lista os grupos da conta Z-API (nome e código) para você copiar o código do grupo certo.
 const {WPP_URL, WPP_CLIENT_TOKEN} = process.env;
 if (!WPP_URL) { console.log('Crie primeiro o segredo WPP_URL.'); process.exit(1); }
-const h = WPP_CLIENT_TOKEN ? {'Client-Token': WPP_CLIENT_TOKEN} : {};
-let pagina = 1, achou = 0;
-for (; pagina <= 10; pagina++) {
-  const r = await fetch(WPP_URL.replace(/\/+$/, '') + '/chats?page=' + pagina + '&pageSize=100', {headers: h});
-  if (!r.ok) { console.log('Erro', r.status, (await r.text()).slice(0, 300)); process.exit(1); }
-  const lista = await r.json();
-  if (!Array.isArray(lista) || !lista.length) break;
-  for (const c of lista) if (c.isGroup) { achou++; console.log('GRUPO:', c.name, ' | CÓDIGO:', c.phone); }
+const base = WPP_URL.trim().replace(/\/+$/, '');
+console.log('Formato do WPP_URL:', base.replace(/\/instances\/[^/]+\/token\/[^/]+/, '/instances/<id>/token/<token>'));
+const h = WPP_CLIENT_TOKEN ? {'Client-Token': WPP_CLIENT_TOKEN.trim()} : {};
+const get = async (caminho) => {
+  const r = await fetch(base + caminho, {headers: h});
+  const txt = await r.text();
+  console.log(caminho.split('?')[0], '->', r.status);
+  if (!r.ok) { console.log('  ', txt.slice(0, 200)); return null; }
+  try { return JSON.parse(txt); } catch { console.log('  resposta inesperada:', txt.slice(0, 200)); return null; }
+};
+const mostra = (lista) => { let n = 0; for (const c of lista || []) if (c.isGroup !== false) { n++; console.log('GRUPO:', c.name || c.subject, ' | CÓDIGO:', c.phone || c.id); } return n; };
+let achou = 0;
+for (const caminho of ['/groups?page=1&pageSize=100', '/groups', '/chats?page=1&pageSize=100']) {
+  const j = await get(caminho);
+  if (Array.isArray(j)) { achou = mostra(caminho.startsWith('/chats') ? j.filter(c => c.isGroup) : j); if (achou) break; }
 }
 console.log(achou ? 'Total de grupos: ' + achou : 'Nenhum grupo encontrado. Mande uma mensagem no grupo pelo celular conectado e rode de novo.');
