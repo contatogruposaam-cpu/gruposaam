@@ -1,0 +1,13 @@
+name: Listar grupos do WhatsApp
+on: workflow_dispatch
+jobs:
+  listar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - run: node scripts/lista-grupos.mjs
+        env:
+          WPP_URL: ${{ secrets.WPP_URL }}
+          WPP_CLIENT_TOKEN: ${{ secrets.WPP_CLIENT_TOKEN }}
