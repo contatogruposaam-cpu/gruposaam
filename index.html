@@ -193,6 +193,10 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
   <div class="catic" id="wppIc" aria-hidden="true" style="width:84px;height:84px"></div>
   <h1>WhatsApp</h1>
   <p class="sub" id="wppTotal"></p>
+  <div class="abas" id="abasWpp">
+    <button type="button" data-aba="conferir">Conferir <span class="n" id="nWppC">0</span></button>
+    <button type="button" data-aba="conferido">Conferido <span class="n" id="nWppF">0</span></button>
+  </div>
   <p class="msg" id="m9" role="status"></p>
   <div id="wppLista"></div>
   <button type="button" class="full sec" id="wppMais" style="margin-top:10px" hidden>Mostrar mais</button>
@@ -324,7 +328,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='23/12/2026 · versão 1.9.18',BANCO_MIN=17;
+const VERSAO='23/12/2026 · versão 1.9.19',BANCO_MIN=17;
 const CFG=window.SAAM_CFG||{};
 const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
@@ -388,7 +392,7 @@ async function lista(quieto){
       mk('Senha padrão',async()=>{const x=await chama('saam_senha_padrao',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}$('m4').textContent='A senha de '+u.nome+' voltou para 123456.'},1),
       mk('Remover',async()=>{const x=await chama('saam_remover',{p_token:sess.token,p_email:u.email});if(!x.ok){if(!expirou(x))$('m4').textContent=msgErro(x);return}if(ed===u.email)limpaEd('');await lista()},1));
     return li}))}
-function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'){if(!podeCat('educacoin')){semAcesso();return}carregaEducaCoin()}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}mostra=10;carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;verMaisEnv[1]=verMaisEnv[2]=verMaisEnv[3]=verMaisEnv[4]=QTD_PAG;carregaEnvios()}if(id==='relatorios'){if(!podeCat('relatorios')){semAcesso();return}$('m7').textContent='';abaRel='hoje';carregaRelatorio()}if(id==='whatsapp'){if(!podeCat('whatsapp')){semAcesso();return}$('m9').textContent='';wppMostra=10;carregaWpp()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios','relatorios','whatsapp'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');document.body.classList.toggle('wpp',id==='whatsapp');$('orbita').classList.remove('open');
+function tela(id){if(id==='adm'){if(!ehAdmin())return;lista()}if(id==='coin'){if(!podeCat('educacoin')){semAcesso();return}carregaEducaCoin()}if(id==='clientes'){if(!podeCat('clientes')){semAcesso();return}mostra=10;carregaClientes()}if(id==='envios'){if(!podeCat('envios')){semAcesso();return}$('m6').textContent='';abaEnv=1;verMaisEnv[1]=verMaisEnv[2]=verMaisEnv[3]=verMaisEnv[4]=QTD_PAG;carregaEnvios()}if(id==='relatorios'){if(!podeCat('relatorios')){semAcesso();return}$('m7').textContent='';abaRel='hoje';carregaRelatorio()}if(id==='whatsapp'){if(!podeCat('whatsapp')){semAcesso();return}$('m9').textContent='';wppMostra=10;wppAba='conferir';carregaWpp()}if(id==='painel'){$('perfil').textContent=perfilTxt();checaBanco()}if(id==='painel')montaOrb();['login','troca','bio','painel','coin','adm','clientes','cat','envios','relatorios','whatsapp'].forEach(t=>$(t).hidden=t!==id);document.body.classList.toggle('coin',id==='coin');document.body.classList.toggle('wpp',id==='whatsapp');$('orbita').classList.remove('open');
   if(id==='login'){$('user').value=get('lembrado')||'';$('lembrar').checked=!!get('lembrado');$('usarbio').checked=get('querBio')??true;$('pass').value='';const temBio=!!get('bio')?.token;$('m1').textContent=configurado?'':ERROS.config;$('fLogin').hidden=temBio;$('bioEntrar').hidden=$('usarSenha').hidden=!temBio;if(temBio)$('bioEntrar').click()}}
 $('fLogin').onsubmit=async e=>{e.preventDefault();const bt=$('fLogin').querySelector('button.full');bt.disabled=true;$('m1').textContent='Entrando…';
   const r=await chama('saam_login',{p_email:$('user').value,p_senha:$('pass').value});bt.disabled=false;
@@ -628,7 +632,7 @@ function renderRelatorio(r){
 document.querySelectorAll('#abasRel button').forEach(b=>b.onclick=()=>{abaRel=b.dataset.per;carregaRelatorio()});
 $('relVoltar').onclick=()=>tela('painel');
 setInterval(()=>{if(sess&&!$('relatorios').hidden&&!document.hidden)carregaRelatorio()},30000);
-let wppClientes=[],wppMostra=10,carregandoWpp=false;
+let wppClientes=[],wppMostra=10,wppAba='conferir',carregandoWpp=false;
 {const w=$('wppIc');w.style.backgroundImage='url('+WPP+')';w.style.backgroundSize='cover';w.style.backgroundPosition='center'}
 async function carregaWpp(){
   if(carregandoWpp)return;carregandoWpp=true;$('m9').textContent='Carregando…';
@@ -637,11 +641,15 @@ async function carregaWpp(){
     if(!r.ok){if(!expirou(r))$('m9').textContent=msgErro(r);return}
     $('m9').textContent='';wppClientes=r.clientes;renderWpp()
   }finally{carregandoWpp=false}}
-function renderWpp(){
+function renderWpp(){const v=$('wppVazio');if(v)v.remove();
   const tot=wppClientes.length,conf=wppClientes.filter(c=>c.conferido_em).length;
-  $('wppTotal').textContent=tot?tot+(tot===1?' cliente com telefone':' clientes com telefone')+' · '+conf+(conf===1?' conferido':' conferidos'):'Nenhum cliente com telefone cadastrado.';
+  $('wppTotal').textContent=tot?tot+(tot===1?' cliente com telefone':' clientes com telefone'):'Nenhum cliente com telefone cadastrado.';
+  $('nWppC').textContent=tot-conf;$('nWppF').textContent=conf;
+  document.querySelectorAll('#abasWpp button').forEach(b=>b.classList.toggle('ativa',b.dataset.aba===wppAba));
   const box=$('wppLista');box.replaceChildren();
-  const vis=wppClientes.slice(0,wppMostra);
+  const lista=wppClientes.filter(c=>wppAba==='conferido'?c.conferido_em:!c.conferido_em);
+  if(!lista.length){const e=document.createElement('p');e.className='sub';e.textContent=wppAba==='conferido'?'Nenhum cliente conferido ainda.':(tot?'Todos os clientes já foram conferidos.':'');box.after(e);e.id='wppVazio'}
+  const vis=lista.slice(0,wppMostra);
   vis.forEach(c=>{
     const row=document.createElement('div');row.className='wppitem';
     const n=document.createElement('div');n.className='wn';
@@ -650,13 +658,14 @@ function renderWpp(){
     if(c.conferido_em){bt.className='sec confok';bt.textContent='✓ Conferido';bt.disabled=true}
     else{bt.className='sec';bt.textContent='Conferir';bt.onclick=()=>conferirWpp(c,bt)}
     row.append(n,bt);box.append(row)});
-  const resta=tot-vis.length,bm=$('wppMais');bm.hidden=resta<=0;
+  const resta=lista.length-vis.length,bm=$('wppMais');bm.hidden=resta<=0;
   if(resta>0)bm.textContent='Mostrar mais ('+resta+' restante'+(resta===1?'':'s')+')'}
 async function conferirWpp(c,bt){
   bt.disabled=true;
   const r=await chama('saam_wpp_conferir',{p_token:sess.token,p_cliente_id:c.id});
   if(!r.ok){bt.disabled=false;if(!expirou(r))$('m9').textContent=msgErro(r);return}
   $('m9').textContent='';c.conferido_em=r.conferido_em||new Date().toISOString();renderWpp()}
+document.querySelectorAll('#abasWpp button').forEach(b=>b.onclick=()=>{wppAba=b.dataset.aba;wppMostra=10;renderWpp()});
 $('wppMais').onclick=()=>{wppMostra+=10;renderWpp()};
 $('wppVoltar').onclick=()=>tela('painel');
 /* ---------- CLIENTES ---------- */
