@@ -198,8 +198,8 @@ select:focus{border-color:var(--ouro);box-shadow:0 0 0 4px #c49a3a26;background:
   <div class="wppaviso" id="wppAviso">
     <b>Aviso de atualização</b>
     <pre id="wppTexto"></pre>
-    <div class="barra"><button type="button" class="sec" id="wppCopia">Copiar texto</button><button type="button" id="wppEnvia">Copiar e abrir o grupo</button></div>
-    <p class="sub" style="margin:6px 0 0;font-size:.74rem">Toque em "Copiar e abrir o grupo", cole a mensagem no grupo e envie.</p>
+    <div class="barra"><button type="button" class="sec" id="wppCopia">Copiar texto</button><button type="button" id="wppEnvia">Enviar no WhatsApp</button></div>
+    <p class="sub" style="margin:6px 0 0;font-size:.74rem">Toque em "Enviar no WhatsApp", escolha o grupo e confirme o envio.</p>
   </div>
   <div class="abas" id="abasWpp">
     <button type="button" data-aba="conferir">Conferir <span class="n" id="nWppC">0</span></button>
@@ -336,7 +336,7 @@ const $=id=>document.getElementById(id), mem={};
 const get=k=>{try{return JSON.parse(localStorage.getItem('saam:'+k))??mem[k]}catch(e){return mem[k]}};
 const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('saam:'+k,JSON.stringify(v))}catch(e){}};
 /* get/set guardam só preferências DESTE aparelho (e-mail lembrado, biometria). Os usuários ficam no banco online. */
-const VERSAO='23/12/2026 · versão 1.9.21',BANCO_MIN=17;
+const VERSAO='23/12/2026 · versão 1.9.20',BANCO_MIN=17;
 const CFG=window.SAAM_CFG||{};
 const FN_ENVIO=(CFG.funcaoEnvio||'enviar-email').toString().trim().replace(/^\/+|\/+$/g,'')||'enviar-email';
 const limpa=v=>String(v||'').trim().replace(/^["'\s]+|["'\s]+$/g,'');
@@ -641,16 +641,14 @@ document.querySelectorAll('#abasRel button').forEach(b=>b.onclick=()=>{abaRel=b.
 $('relVoltar').onclick=()=>tela('painel');
 setInterval(()=>{if(sess&&!$('relatorios').hidden&&!document.hidden)carregaRelatorio()},30000);
 const ATUALIZACOES=[
-  {v:'1.9.21',d:'23/12/2026',t:['Aviso de atualização agora copia o texto e abre o grupo do WhatsApp direto.']},
   {v:'1.9.20',d:'23/12/2026',t:['Categoria WhatsApp: novo aviso de atualização pronto para copiar ou enviar no grupo.']},
   {v:'1.9.19',d:'23/12/2026',t:['Categoria WhatsApp agora tem duas abas: Conferir e Conferido.']},
   {v:'1.9.18',d:'23/12/2026',t:['Categoria WhatsApp: lista de clientes com telefone e botão Conferir (10 por vez, com Mostrar mais).']}];
 function textoAtualiza(a){return '📢 *Atualização do Painel Grupo SAAM*\n'+'Versão '+a.v+' · '+a.d+'\n\n'+a.t.map(x=>'• '+x).join('\n')}
-const GRUPO_WPP='https://chat.whatsapp.com/KJLy5bpbkUCHE7pwIPLbNB?s=cl&p=a&iam=2';
 {const tx=textoAtualiza(ATUALIZACOES[0]);$('wppTexto').textContent=tx;
- const copia=async()=>{let ok=false;try{await navigator.clipboard.writeText(tx);ok=true}catch(e){const t=document.createElement('textarea');t.value=tx;document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch(e2){}t.remove()}return ok};
- $('wppCopia').onclick=async()=>{$('m9').textContent=(await copia())?'Texto copiado.':'Não foi possível copiar. Selecione o texto e copie.'};
- $('wppEnvia').onclick=async()=>{const pr=copia();window.open(GRUPO_WPP,'_blank','noopener');$('m9').textContent=(await pr)?'Texto copiado. Cole no grupo e envie.':'Não foi possível copiar. Selecione o texto e copie.'}}
+ $('wppEnvia').onclick=()=>{window.open('https://wa.me/?text='+encodeURIComponent(tx),'_blank','noopener')};
+ $('wppCopia').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(tx);ok=true}catch(e){const t=document.createElement('textarea');t.value=tx;document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch(e2){}t.remove()}
+  $('m9').textContent=ok?'Texto copiado.':'Não foi possível copiar. Use "Enviar no WhatsApp".'}}
 let wppClientes=[],wppMostra=10,wppAba='conferir',carregandoWpp=false;
 {const w=$('wppIc');w.style.backgroundImage='url('+WPP+')';w.style.backgroundSize='cover';w.style.backgroundPosition='center'}
 async function carregaWpp(){
