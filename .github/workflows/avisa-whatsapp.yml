@@ -1,0 +1,28 @@
+name: Avisar atualização no WhatsApp
+on:
+  push:
+    branches: [main]
+    paths: [index.html]
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Enviar a atualização mais recente mesmo sem versão nova (teste)'
+        default: 'sim'
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - run: node scripts/avisa-whatsapp.mjs
+        env:
+          COMMIT_ANTES: ${{ github.event.before }}
+          FORCAR: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          WPP_PROVEDOR: ${{ secrets.WPP_PROVEDOR }}
+          WPP_URL: ${{ secrets.WPP_URL }}
+          WPP_TOKEN: ${{ secrets.WPP_TOKEN }}
+          WPP_CLIENT_TOKEN: ${{ secrets.WPP_CLIENT_TOKEN }}
+          WPP_INSTANCIA: ${{ secrets.WPP_INSTANCIA }}
+          WPP_GRUPO: ${{ secrets.WPP_GRUPO }}
