@@ -35,7 +35,10 @@ if (WPP_PROVEDOR === 'evolution') {
   corpo = {number: WPP_GRUPO, text: texto};
 } else { // zapi (WPP_URL = https://api.z-api.io/instances/ID/token/TOKEN)
   url = base + '/send-text';
-  if (WPP_CLIENT_TOKEN) headers['Client-Token'] = WPP_CLIENT_TOKEN;
+  if (WPP_CLIENT_TOKEN) {
+    if (base.includes(".omni.z-api.io")) headers.Authorization = 'Bearer ' + WPP_CLIENT_TOKEN.trim(); // Z-API Omni: chave secreta
+    else headers['Client-Token'] = WPP_CLIENT_TOKEN.trim();
+  }
   corpo = {phone: WPP_GRUPO, message: texto};
 }
 const r = await fetch(url, {method: 'POST', headers, body: JSON.stringify(corpo)});

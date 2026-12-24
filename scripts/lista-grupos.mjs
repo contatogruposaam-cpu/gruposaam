@@ -3,8 +3,10 @@ const {WPP_URL, WPP_CLIENT_TOKEN} = process.env;
 if (!WPP_URL) { console.log('Crie primeiro o segredo WPP_URL.'); process.exit(1); }
 const _u = WPP_URL.trim().replace(/\/+$/, ''), _m = _u.match(/^(https?:\/\/[^/]+\/instances\/[^/]+\/token\/[^/?#]+)/);
 const base = _m ? _m[1] : _u; // ignora qualquer coisa colada depois do token (ex.: /send-text)
-console.log('Diagnóstico do WPP_URL -> começa com https://api.z-api.io/instances/:', base.startsWith('https://api.z-api.io/instances/'), '| tem /token/:', base.includes('/token/'), '| tamanho do ID:', (base.match(/\/instances\/([^/]+)/) || [])[1]?.length ?? 'não achou', '| tamanho do token:', (base.match(/\/token\/([^/?#]+)/) || [])[1]?.length ?? 'não achou', '| tem espaço:', /\s/.test(WPP_URL.trim()), '| partes depois do token:', (base.split('/token/')[1] || '').split('/').length - 1);
-const h = WPP_CLIENT_TOKEN ? {'Client-Token': WPP_CLIENT_TOKEN.trim()} : {};
+console.log('Diagnóstico do WPP_URL -> começa com https://(api|zapi.omni).z-api.io/instances/:', /^https:\/\/(api|zapi\.omni)\.z-api\.io\/instances\//.test(base), '| tem /token/:', base.includes('/token/'), '| tamanho do ID:', (base.match(/\/instances\/([^/]+)/) || [])[1]?.length ?? 'não achou', '| tamanho do token:', (base.match(/\/token\/([^/?#]+)/) || [])[1]?.length ?? 'não achou', '| tem espaço:', /\s/.test(WPP_URL.trim()), '| partes depois do token:', (base.split('/token/')[1] || '').split('/').length - 1);
+const omni = base.includes('.omni.z-api.io');
+const h = WPP_CLIENT_TOKEN ? (omni ? {Authorization: 'Bearer ' + WPP_CLIENT_TOKEN.trim()} : {'Client-Token': WPP_CLIENT_TOKEN.trim()}) : {};
+console.log('Modo:', omni ? 'Z-API Omni (Authorization Bearer)' : 'Z-API clássica (Client-Token)', '| chave configurada:', !!WPP_CLIENT_TOKEN);
 const get = async (caminho) => {
   const r = await fetch(base + caminho, {headers: h});
   const txt = await r.text();
